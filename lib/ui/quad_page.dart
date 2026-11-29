@@ -381,12 +381,17 @@ class _QuadPageState extends State<QuadPage> {
     });
   }
 
+  /// Leaving is under way: a second Back while the boxes stop would pop the TV screen as well (0.99.9999).
+  bool _leaving = false;
+
   Future<void> _leave(QuadLeave how) async {
+    if (_leaving) return;
+    _leaving = true;
     for (final box in _boxes) {
       box.token++;
       await _stopBox(box);
     }
-    if (mounted) Navigator.of(context).pop(how);
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop(how);
   }
 
   /// A picture box's choices, or a site box's: the pointer, Full screen (the browser, at the page it is on), From

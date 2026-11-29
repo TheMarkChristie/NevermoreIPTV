@@ -614,8 +614,15 @@ class _WebPageState extends State<WebPage> {
         'Up / Down: the channels  -  Back: the TV';
   }
 
+  /// The page has been left (popped): nothing pops again. A second Back while the first was still being answered
+  /// by the page (0.99.9998's await) popped the TV screen under this one as well, leaving the app black (Mark, 29
+  /// Nov 2026: "crashed to a black screen when I try to exit out of the cmhjem").
+  bool _left = false;
+
   void _leave(WebLeave how) {
-    if (mounted) Navigator.of(context).pop(how);
+    if (_left || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    _left = true;
+    Navigator.of(context).pop(how);
   }
 
   Future<bool> _pageTakes(String type, String key, {bool repeat = false}) async =>
@@ -623,6 +630,7 @@ class _WebPageState extends State<WebPage> {
 
   /// Back: the page first (Escape closes its picker), else the TV.
   Future<void> _backOut() async {
+    if (_left) return;
     if (widget.channelKeys && await _pageTakes('keydown', 'Escape')) return;
     _leave(WebLeave.back);
   }
@@ -665,6 +673,7 @@ class _WebPageState extends State<WebPage> {
       await _session.run("(function(){var p=document.getElementById('picker');return !!p&&!p.hidden;})", []) == 'true';
 
   Future<void> _forward(String type, String name, bool repeat) async {
+    if (_left) return;
     if ((name == 'ArrowLeft' || name == 'ArrowRight') && type == 'keydown' && !repeat && !await _pickerOpen()) {
       if (mounted) _leave(WebLeave.guide);
       return;

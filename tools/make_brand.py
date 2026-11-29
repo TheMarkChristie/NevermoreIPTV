@@ -1,126 +1,98 @@
-"""Nevermore IPTV's icon and TV banner: a raven perched on a TV showing a play button (Poe's raven, "perched upon a
-bust of Pallas just above my chamber door"), drawn as SVG and rendered to every size Android asks for.
+"""The app's icon, TV banner and start-screen mark, from the CMHjem TV logo (Mark, 29 Nov 2026: "drop the nevermore
+name and just call it IPTV, and use the logo from the CMHjem"): the logo's TV, holding a ball, a stick, a puck and a
+basketball, on the page's Deep Sea Blue. The logo is MyTeamsTV's src/logo.png and its TV is cut out by that project's
+own build.py (logo_parts), so the icon here and the channel's icon in the guide are the same picture.
 
     python tools/make_brand.py
 
-Writes brand/*.svg (for review), the launcher icons (legacy and adaptive, mdpi to xxxhdpi), the 320x180 TV banner
-(xhdpi and xxhdpi) and assets/brand/mark.png (the start screen). Needs Pillow and Google Chrome (headless Chrome draws
-the SVG; there is no cairo on this PC for cairosvg).
+Writes the launcher icons (legacy and adaptive, mdpi to xxxhdpi), the 320x180 TV banner (xhdpi and xxhdpi; the
+Google TV app row wants the name in it: "IPTV" in Montserrat), assets/brand/mark.png (the start screen) and brand/
+(the icon at 1024 and the banner at 640, for review). Needs Pillow; everything is drawn four times larger and scaled
+down, for clean edges at the small sizes. The raven of 0.1 to 0.99.9998 is gone.
 """
 from __future__ import annotations
 
-import subprocess
-import tempfile
+import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
 BRAND = ROOT / "brand"
+MYTEAMS = Path(r"Z:\Personal\MyTeamsTV")
+FONT = Path(r"C:\Windows\Fonts\Montserrat-ExtraBold.ttf")
 
-# the mark on a 512 canvas: the TV (silver frame, dark screen, play button) and the raven on its top edge, facing left
-MARK = """
-  <defs>
-    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#E6EBF2"/><stop offset="1" stop-color="#A7B1BF"/>
-    </linearGradient>
-    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#6B7790" stop-opacity="0.85"/>
-      <stop offset="0.7" stop-color="#4A5468" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#4A5468" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <g transform="translate(-19 11)">
-    <circle cx="292" cy="142" r="132" fill="url(#moon)"/>
-    <rect x="92" y="214" width="328" height="196" rx="30" fill="url(#frame)"/>
-    <rect x="108" y="230" width="296" height="164" rx="16" fill="#0F1217"/>
-    <path d="M226 274 L226 350 L296 312 Z" fill="#A9BEDA" stroke="#A9BEDA" stroke-width="18" stroke-linejoin="round"/>
-    <path fill="#06070A" d="
-      M186 118 L222 104 C228 101 233 98 238 96
-      C254 80 284 80 296 98
-      C310 108 334 112 356 122
-      C392 136 420 162 438 198
-      L458 236 L430 226
-      C404 214 378 208 350 208
-      C326 210 300 204 284 194
-      C264 180 252 160 250 140
-      L242 146 L246 136 L236 138 L240 129
-      C230 124 214 122 200 122 Z"/>
-    <rect x="300" y="196" width="7" height="20" rx="3" fill="#06070A"/>
-    <rect x="320" y="198" width="7" height="18" rx="3" fill="#06070A"/>
-    <rect x="290" y="211" width="22" height="7" rx="3.5" fill="#06070A"/>
-    <rect x="311" y="211" width="22" height="7" rx="3.5" fill="#06070A"/>
-    <path d="M302 130 C338 148 374 176 410 212" fill="none" stroke="#2F3B52" stroke-width="7" stroke-linecap="round"/>
-    <circle cx="262" cy="104" r="5.5" fill="#C5D3E6"/>
-  </g>
-"""
+sys.path.insert(0, str(MYTEAMS))
+import build as myteams  # noqa: E402  (MyTeamsTV's build.py: logo_parts and the page's colours)
 
-BACKGROUND = """
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3B4353"/><stop offset="1" stop-color="#161920"/>
-    </linearGradient>
-  </defs>
-"""
+DEEP = tuple(getattr(myteams, "DEEP", (0x0B, 0x1A, 0x2E)))[:3]
+LIGHT = tuple(min(255, c + 22) for c in DEEP)
+SS = 4  # supersampling
 
 
-def icon_svg() -> str:
-    """The legacy launcher icon: the mark on the rounded slate square."""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">{BACKGROUND}'
-            f'<rect width="512" height="512" rx="112" fill="url(#bg)"/>{MARK}</svg>')
+def tv_image() -> Image.Image:
+    tv, _ = myteams.logo_parts()
+    return tv
 
 
-def foreground_svg() -> str:
-    """The adaptive icon's front layer: the mark alone, shrunk into the 66% circle every launcher mask keeps."""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
-            f'<g transform="translate(256 256) scale(0.72) translate(-256 -256)">{MARK}</g></svg>')
+def fit(im: Image.Image, box: int) -> Image.Image:
+    k = min(box / im.width, box / im.height)
+    return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
 
 
-def banner_svg() -> str:
-    """The Google TV app row's 320x180 banner: the mark on the left, the name on the right."""
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
-  <defs>
-    <linearGradient id="bbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#343C4B"/><stop offset="1" stop-color="#121419"/>
-    </linearGradient>
-  </defs>
-  <rect width="320" height="180" fill="url(#bbg)"/>
-  <g transform="translate(6 16) scale(0.29)">{MARK}</g>
-  <text x="156" y="94" font-family="Segoe UI" font-weight="600" font-size="31" fill="#FFFFFF">Nevermore</text>
-  <text x="158" y="120" font-family="Segoe UI" font-weight="600" font-size="15" letter-spacing="5" fill="#A9BEDA">IPTV</text>
-</svg>"""
+def rounded_square(size: int, colour: tuple[int, int, int], radius_frac: float = 0.22) -> Image.Image:
+    big = size * SS
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle((0, 0, big - 1, big - 1), radius=round(big * radius_frac), fill=colour + (255,))
+    return im
 
 
-def render(svg: str, width: int, height: int) -> Image.Image:
-    """Headless Chrome draws the SVG four times larger on a transparent page; Pillow scales it down (smoother edges
-    at the small sizes)."""
-    big_w, big_h = width * 4, height * 4
-    sized = svg.replace("<svg ", f'<svg width="{big_w}" height="{big_h}" ', 1)
-    with tempfile.TemporaryDirectory() as tmp:
-        page = Path(tmp) / "page.html"
-        shot = Path(tmp) / "shot.png"
-        page.write_text(f'<!doctype html><html><body style="margin:0;background:transparent">{sized}</body></html>',
-                        encoding="utf-8")
-        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                        "--default-background-color=00000000", f"--window-size={big_w},{big_h}",
-                        f"--screenshot={shot}", page.as_uri()], check=True, capture_output=True, timeout=60)
-        image = Image.open(shot).convert("RGBA").crop((0, 0, big_w, big_h))
-        return image.resize((width, height), Image.LANCZOS)
+def icon(size: int, tv: Image.Image) -> Image.Image:
+    """The legacy launcher icon and the start-screen mark: the TV on a Deep Sea Blue rounded square."""
+    big = size * SS
+    im = rounded_square(size, DEEP)
+    pic = fit(tv, round(big * 0.84))
+    im.alpha_composite(pic, ((big - pic.width) // 2, (big - pic.height) // 2))
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def foreground(size: int, tv: Image.Image) -> Image.Image:
+    """The adaptive icon's front layer: the TV alone, inside the 66 % circle every launcher mask keeps."""
+    big = size * SS
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    pic = fit(tv, round(big * 0.60))
+    im.alpha_composite(pic, ((big - pic.width) // 2, (big - pic.height) // 2))
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def banner(width: int, height: int, tv: Image.Image) -> Image.Image:
+    """The Google TV app row's banner (320x180 at xhdpi): the TV on the left, IPTV on the right."""
+    bw, bh = width * SS, height * SS
+    im = Image.new("RGBA", (bw, bh), DEEP + (255,))
+    draw = ImageDraw.Draw(im)
+    for x in range(bw):  # a little lighter towards the right
+        t = x / (bw - 1)
+        colour = tuple(round(a + (b - a) * t * 0.6) for a, b in zip(DEEP, LIGHT))
+        draw.line([(x, 0), (x, bh)], fill=colour + (255,))
+    pic = fit(tv, round(bh * 0.74))
+    im.alpha_composite(pic, (round(bw * 0.07), (bh - pic.height) // 2))
+    font = ImageFont.truetype(str(FONT), round(bh * 0.30))
+    text = "IPTV"
+    left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
+    tx = round(bw * 0.07) + pic.width + round(bw * 0.07)
+    ty = (bh - (bottom - top)) // 2 - top
+    draw.text((tx, ty), text, font=font, fill=(255, 255, 255, 255))
+    return im.resize((width, height), Image.LANCZOS)
 
 
 def main() -> None:
-    BRAND.mkdir(exist_ok=True)
-    (BRAND / "icon.svg").write_text(icon_svg(), encoding="utf-8")
-    (BRAND / "icon-foreground.svg").write_text(foreground_svg(), encoding="utf-8")
-    (BRAND / "banner.svg").write_text(banner_svg(), encoding="utf-8")
-
+    tv = tv_image()
     for bucket, scale in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
         folder = RES / f"mipmap-{bucket}"
         folder.mkdir(exist_ok=True)
-        render(icon_svg(), round(48 * scale), round(48 * scale)).save(folder / "ic_launcher.png")
-        render(foreground_svg(), round(108 * scale), round(108 * scale)).save(folder / "ic_launcher_foreground.png")
+        icon(round(48 * scale), tv).save(folder / "ic_launcher.png")
+        foreground(round(108 * scale), tv).save(folder / "ic_launcher_foreground.png")
 
     anydpi = RES / "mipmap-anydpi-v26"
     anydpi.mkdir(exist_ok=True)
@@ -134,19 +106,24 @@ def main() -> None:
     values = RES / "values"
     (values / "colors.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
-        '    <color name="ic_launcher_background">#262C37</color>\n</resources>\n', encoding="utf-8")
+        f'    <color name="ic_launcher_background">#{DEEP[0]:02X}{DEEP[1]:02X}{DEEP[2]:02X}</color>\n'
+        "    <!-- the app's own dark behind the window until Flutter draws -->\n"
+        '    <color name="launch_background">#FF101114</color>\n</resources>\n', encoding="utf-8")
 
     for bucket, scale in {"xhdpi": 1, "xxhdpi": 1.5}.items():
         folder = RES / f"drawable-{bucket}"
         folder.mkdir(exist_ok=True)
-        render(banner_svg(), round(320 * scale), round(180 * scale)).convert("RGB").save(folder / "banner.png")
+        banner(round(320 * scale), round(180 * scale), tv).convert("RGB").save(folder / "banner.png")
 
     assets = ROOT / "assets" / "brand"
     assets.mkdir(parents=True, exist_ok=True)
-    render(icon_svg(), 256, 256).save(assets / "mark.png")
-    render(icon_svg(), 1024, 1024).save(BRAND / "icon-1024.png")
-    render(banner_svg(), 640, 360).save(BRAND / "banner-640.png")
-    print("brand written")
+    icon(256, tv).save(assets / "mark.png")
+    BRAND.mkdir(exist_ok=True)
+    icon(1024, tv).save(BRAND / "icon-1024.png")
+    banner(640, 360, tv).convert("RGB").save(BRAND / "banner-640.png")
+    for old in ("icon.svg", "icon-foreground.svg", "banner.svg"):
+        (BRAND / old).unlink(missing_ok=True)
+    print("brand written: the CMHjem TV on Deep Sea Blue", DEEP)
 
 
 if __name__ == "__main__":

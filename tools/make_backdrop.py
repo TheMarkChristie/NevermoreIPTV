@@ -1,5 +1,5 @@
 """The four screens' backdrop (0.8.0, Mark: "a background image under it for formatting"): a 1920x1080 picture in the
-app's own dark colours with the raven mark (assets/brand/mark.png, from make_brand.py) faint in the lower right.
+app's own dark colours with the app's mark (assets/brand/mark.png, from make_brand.py) faint in the lower right.
 The "4 / OK" mark in the middle is drawn by the app, not baked in.
 
     python tools/make_backdrop.py
@@ -29,7 +29,7 @@ def main() -> None:
         t = y / (H - 1)
         colour = tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM))
         draw.line([(0, y), (W, y)], fill=colour)
-    # the raven mark, large and faint, in the lower right
+    # the mark, large and faint, in the lower right
     mark = Image.open(MARK).convert("RGBA")
     size = 720
     mark = mark.resize((size, size), Image.LANCZOS)

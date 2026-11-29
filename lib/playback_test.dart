@@ -282,7 +282,7 @@ class _PlaybackTestPageState extends State<PlaybackTestPage> {
               width: 300,
               child: ListView(
                 children: [
-                  Text('Nevermore IPTV', style: text.titleLarge),
+                  Text('IPTV', style: text.titleLarge),
                   Text('Playback test', style: text.bodySmall),
                   const SizedBox(height: 12),
                   _TvButton(label: 'Run all', autofocus: true, onPressed: _runAll),

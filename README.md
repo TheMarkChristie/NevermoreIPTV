@@ -1,4 +1,6 @@
-# Nevermore IPTV
+# IPTV (the Nevermore IPTV project)
+
+The app on the TV is called IPTV since 0.99.10001, with the CMHjem TV logo; the project, the repository and the APK files keep the Nevermore name.
 
 Live TV for Google TV (Chromecast with Google TV, Google TV Streamer, TVs with Google TV built in), from an Xtream
 Codes login or any M3U playlist link. Flutter, built for a TV remote.

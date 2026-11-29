@@ -14,7 +14,7 @@ const picksFileName = 'nevermore-picks.json';
 String? picksProblem(Object? data) {
   if (data is! Map) return 'Not a picks file.';
   final format = data['nevermore_picks'];
-  if (format is! int) return 'Not a Nevermore IPTV picks file.';
+  if (format is! int) return 'Not an IPTV picks file.';
   if (format > picksFormat) return 'A picks file from a newer version: update this TV first.';
   if (data['sources'] is! List) return 'The file has no sources.';
   for (final s in data['sources'] as List) {

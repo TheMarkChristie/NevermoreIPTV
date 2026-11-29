@@ -139,7 +139,7 @@ class Vpn extends ChangeNotifier {
   }
 
   Future<void> _doInit() async {
-    await _wg.initialize(interfaceName: 'nevermore', vpnName: 'Nevermore IPTV');
+    await _wg.initialize(interfaceName: 'nevermore', vpnName: 'IPTV');
     _stages = _wg.vpnStageSnapshot.listen(_onStage);
     _ready = true;
   }

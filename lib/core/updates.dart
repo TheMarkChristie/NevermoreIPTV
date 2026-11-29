@@ -13,7 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 /// The version this build is, shown in Settings and compared with the releases. Checked against pubspec.yaml by a test.
-const appVersion = '0.99.10000';
+const appVersion = '0.99.10001';
 
 /// GitHub's "latest release" answer for the app. A build for a check on the emulator can point it at a local file:
 /// --dart-define=NV_UPDATE_API=http://10.0.2.2:8000/latest.json
@@ -99,7 +99,7 @@ int compareVersions(String a, String b) {
 Future<Release?> fetchLatestRelease(
   http.Client client, {
   String api = releasesApi,
-  String userAgent = 'NevermoreIPTV',
+  String userAgent = 'IPTV',
 }) async {
   final resp = await client
       .get(Uri.parse(api), headers: {'Accept': 'application/vnd.github+json', 'User-Agent': userAgent})
@@ -116,7 +116,7 @@ Future<File> downloadRelease(
   Release r,
   Directory into, {
   void Function(int got, int total)? progress,
-  String userAgent = 'NevermoreIPTV',
+  String userAgent = 'IPTV',
 }) async {
   await into.create(recursive: true);
   final file = File('${into.path}${Platform.pathSeparator}NevermoreIPTV-${r.version}.apk');

@@ -71,6 +71,6 @@ if ($Publish) {
     $notesFile = Join-Path $env:TEMP "nevermore-notes-$Version.md"
     [IO.File]::WriteAllText($notesFile, (@($Notes, '', "sha256 of the APK: $sha") -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "> gh release create v$Version $apk"
-    & gh release create "v$Version" $apk --title "Nevermore IPTV $Version" --notes-file $notesFile
+    & gh release create "v$Version" $apk --title "IPTV $Version" --notes-file $notesFile
     if ($LASTEXITCODE -ne 0) { throw 'gh release create failed (is the commit pushed, and gh signed in?)' }
 }

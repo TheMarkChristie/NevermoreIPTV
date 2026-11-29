@@ -15,7 +15,7 @@ void main() {
       isNull,
     );
     expect(picksProblem('text'), 'Not a picks file.');
-    expect(picksProblem({'sources': []}), 'Not a Nevermore IPTV picks file.');
+    expect(picksProblem({'sources': []}), 'Not an IPTV picks file.');
     expect(picksProblem({'nevermore_picks': 2, 'sources': []}), contains('newer version'));
     expect(picksProblem({'nevermore_picks': 1}), 'The file has no sources.');
     expect(

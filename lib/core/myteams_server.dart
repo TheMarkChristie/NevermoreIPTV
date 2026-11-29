@@ -240,7 +240,7 @@ class MyTeamsServer {
   Future<_Answer> _fetch(MyTeamsRoute route, String key) async {
     final ttl = myTeamsTtl(route);
     late Uri uri;
-    final headers = <String, String>{'User-Agent': 'NevermoreIPTV MyTeams'};
+    final headers = <String, String>{'User-Agent': 'IPTV MyTeams'};
     if (route is TsdbRoute) {
       final q = route.query.isEmpty ? '' : '?${route.query}';
       if (route.version == 'v2') {

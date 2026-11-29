@@ -37,7 +37,7 @@ class NevermoreApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Nevermore IPTV',
+      title: 'IPTV',
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(brightness: Brightness.dark, colorSchemeSeed: tvAccent, scaffoldBackgroundColor: tvBackground),
@@ -170,7 +170,7 @@ class _StartPageState extends State<StartPage> {
       unawaited(
         updater.checkIfDue().then((_) {
           if (updater.newer) {
-            setupNotices.value = 'Nevermore IPTV ${updater.latest!.version} is available: Settings > Update';
+            setupNotices.value = 'IPTV ${updater.latest!.version} is available: Settings > Update';
           }
         }),
       );
@@ -206,7 +206,7 @@ class _StartPageState extends State<StartPage> {
             children: [
               Image.asset('assets/brand/mark.png', width: 128, height: 128),
               const SizedBox(height: 12),
-              Text('Nevermore IPTV', style: text.headlineMedium),
+              Text('IPTV', style: text.headlineMedium),
               const SizedBox(height: 16),
               if (problem == null)
                 const CircularProgressIndicator()

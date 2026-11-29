@@ -209,7 +209,7 @@ String _esc(String s) =>
 
 const _template = '''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nevermore IPTV - {title}</title><link rel="icon" href="data:,">
+<title>IPTV - {title}</title><link rel="icon" href="data:,">
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 system-ui, sans-serif; background: #101114; color: #f2f4f7; }
   main { max-width: 560px; margin: 0 auto; }

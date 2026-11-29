@@ -124,7 +124,7 @@ class _AddSourcePageState extends State<AddSourcePage> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Welcome to Nevermore IPTV. Add your provider login or a playlist link to start.',
+                  'Welcome to IPTV. Add your provider login or a playlist link to start.',
                   style: text.bodyMedium?.copyWith(color: tvMuted),
                 ),
               ),

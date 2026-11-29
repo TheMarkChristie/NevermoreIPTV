@@ -577,7 +577,7 @@ class _UpdateCard extends StatelessWidget {
             'if the TV returns to its Home screen.';
       case UpdateState.needsPermission:
         line =
-            'The TV first wants Nevermore allowed to install apps: switch it on in the page that opened, come back, '
+            'The TV first wants IPTV allowed to install apps: switch it on in the page that opened, come back, '
             'then press Install.';
       case UpdateState.failed:
         line = u.error ?? 'Something went wrong';
@@ -592,7 +592,7 @@ class _UpdateCard extends StatelessWidget {
         children: [
           Text('Update', style: text.titleMedium),
           const SizedBox(height: 4),
-          Text('Nevermore IPTV $appVersion', style: text.bodyMedium?.copyWith(color: tvMuted)),
+          Text('IPTV $appVersion', style: text.bodyMedium?.copyWith(color: tvMuted)),
           Text(line, style: (failed ? text.bodyMedium : text.bodySmall)?.copyWith(color: failed ? tvAlert : tvMuted)),
           const SizedBox(height: 10),
           Wrap(

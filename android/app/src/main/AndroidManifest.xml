@@ -9,7 +9,7 @@
 
     <!-- Providers send plain-http streams and playlists on any host. -->
     <application
-        android:label="Nevermore IPTV"
+        android:label="IPTV"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
