@@ -12,6 +12,7 @@ import '../core/guide.dart';
 import '../core/library.dart';
 import '../core/preset_lock.dart';
 import '../core/presets.dart';
+import '../core/site_logins.dart';
 import '../core/sources.dart';
 import '../core/updates.dart';
 import '../core/xtream.dart';
@@ -139,6 +140,11 @@ class _SettingsPageState extends State<SettingsPage> {
   /// The preset's channels on its source; without that source yet, Add a source opens with its name and server, and
   /// the list is waited for once the login is saved. The viewer confirms before the ticks are replaced.
   Future<void> _applyPreset(Preset p, {PresetLogin? login}) async {
+    // the Web sites' sign-ins that came with the code are kept first, whatever the provider says next
+    if (login != null && login.sites.isNotEmpty) {
+      await siteLogins.rememberHosts(login.sites);
+      if (!mounted) return;
+    }
     var source = presetSource(p, library.sources);
     if (source == null && login != null) {
       // the login came with the code: the source is added here, checked with the provider first

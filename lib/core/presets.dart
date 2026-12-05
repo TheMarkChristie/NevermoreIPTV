@@ -27,6 +27,7 @@ import 'guide.dart';
 import 'library.dart';
 import 'model.dart';
 import 'preset_lock.dart';
+import 'site_logins.dart';
 import 'sources.dart';
 import 'xtream.dart';
 
@@ -264,6 +265,7 @@ Future<String> applyPresetCode(Library lib, String code) async {
   final found = await presetForCode(await loadPresets(), code);
   if (found == null) return 'no preset has that code';
   final (p, login) = found;
+  if (login != null && login.sites.isNotEmpty) await siteLogins.rememberHosts(login.sites);
   var source = presetSource(p, lib.sources);
   if (source == null) {
     if (login == null) return 'preset ${p.name}: its login is not on this TV';

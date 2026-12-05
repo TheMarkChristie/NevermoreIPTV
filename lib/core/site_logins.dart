@@ -62,6 +62,17 @@ class SiteLoginStore {
     await _write();
   }
 
+  /// Sign-ins by host, as the house file's lock hands them over (5 Dec 2026): each kept, over any older one.
+  Future<void> rememberHosts(Map<String, SiteLogin> byHost) async {
+    if (byHost.isEmpty) return;
+    final all = await _all();
+    for (final e in byHost.entries) {
+      final host = siteHost('https://${e.key}/');
+      if (host.isNotEmpty) all[host] = e.value;
+    }
+    await _write();
+  }
+
   Future<void> forget(String url) async {
     if ((await _all()).remove(siteHost(url)) != null) await _write();
   }

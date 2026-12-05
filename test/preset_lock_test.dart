@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nevermore_iptv/core/preset_lock.dart';
+import 'package:nevermore_iptv/core/site_logins.dart';
 import 'package:nevermore_iptv/core/presets.dart';
 
 const _lock = {
@@ -51,7 +52,21 @@ void main() {
     final made = lockPreset('777777', const PresetLogin('a', 'b'), salt: Uint8List(16), nonce: Uint8List(12));
     expect(made.length, 6);
     expect(unlockPresetSync(made, '777777')!.password, 'b');
+    expect(unlockPresetSync(made, '777777')!.sites, isEmpty);
     expect(unlockPresetSync(made, '777778'), isNull);
     expect(jsonEncode(base64Encode(made.data)), isNotEmpty);
+  });
+
+  test('the Web sites\' sign-ins ride in the lock, by host', () {
+    final made = lockPreset(
+      '777777',
+      const PresetLogin('a', 'b', sites: {'clubtv.example': SiteLogin('me@x.y', 'p / w')}),
+      salt: Uint8List(16),
+      nonce: Uint8List(12),
+    );
+    final login = unlockPresetSync(made, '777777')!;
+    expect(login.username, 'a');
+    expect(login.sites['clubtv.example']!.user, 'me@x.y');
+    expect(login.sites['clubtv.example']!.password, 'p / w');
   });
 }

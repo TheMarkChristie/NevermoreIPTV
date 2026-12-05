@@ -45,10 +45,11 @@ def read_env(path):
 
 
 def read_list(path):
-    """(code, source name, guides, groups, sites, (My Teams config path, My Teams address), Web guide) from the list."""
+    """(code, source name, guides, groups, sites, (My Teams config path, My Teams address), Web guide, logins) from
+    the list. Logins: the "## Logins" lines `- <Web site name>: <user> / <password>`, locked with the code."""
     code = source = myteams = myteams_url = web_guide = None
     guides = []
-    groups, sites = [], []
+    groups, sites, logins = [], [], []
     section = None
     for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -85,9 +86,17 @@ def read_list(path):
             m = re.match(r"^- (.+?):\s+(https?://\S+)$", line)
             if m:
                 sites.append({"name": m.group(1).strip(), "url": m.group(2)})
+        elif section == "logins":
+            # - Site name: user / password   (the first " / " divides them; a password may hold one itself)
+            name, _, rest = line[2:].partition(":")
+            user, sep, password = rest.strip().partition(" / ")
+            if name.strip() and sep and user.strip() and password.strip():
+                logins.append({"name": name.strip(), "user": user.strip(), "password": password.strip()})
+            else:
+                sys.exit(f"a login line needs `- Site name: user / password`: {line}")
     if not code or not source:
         sys.exit("the list needs a Code: and a Source: line")
-    return code, source, guides, groups, sites, (myteams, myteams_url), web_guide
+    return code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins
 
 
 def provider_call(base, user, password, action):
@@ -132,14 +141,24 @@ def check(env, groups):
 SCRYPT_N = 16384
 
 
-def lock_login(code, username, password):
+def site_host(url):
+    """The host a site's sign-in is kept under, as lib/core/site_logins.dart siteHost: lower case, "www." aside."""
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def lock_login(code, username, password, sites=None):
     """The login locked with the code: scrypt for the key, AES-256-GCM for the text (lib/core/preset_lock.dart opens
-    it). The code itself is not written down: the TV finds the preset by the code opening it."""
+    it). The code itself is not written down: the TV finds the preset by the code opening it. [sites]: the Web
+    sites' own sign-ins by host ({host: {"user", "password"}}), locked with it (5 Dec 2026)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     salt, nonce = os.urandom(16), os.urandom(12)
     key = hashlib.scrypt(code.encode(), salt=salt, n=SCRYPT_N, r=8, p=1, dklen=32, maxmem=64 * 1024 * 1024)
-    data = AESGCM(key).encrypt(nonce, json.dumps({"username": username, "password": password}).encode(), None)
+    inside = {"username": username, "password": password}
+    if sites:
+        inside["sites"] = sites
+    data = AESGCM(key).encrypt(nonce, json.dumps(inside).encode(), None)
     b64 = lambda b: base64.b64encode(b).decode()
     return {"kdf": "scrypt", "n": SCRYPT_N, "r": 8, "p": 1, "len": len(code), "cipher": "aes-256-gcm",
             "salt": b64(salt), "nonce": b64(nonce), "data": b64(data)}
@@ -153,13 +172,21 @@ def main():
     args.add_argument("--check", action="store_true")
     args.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "assets/house/presets.json"))
     a = args.parse_args()
-    code, source, guides, groups, sites, (myteams, myteams_url), web_guide = read_list(a.list)
+    code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins = read_list(a.list)
     env = read_env(a.env)
     # no plain code in the file: the login is locked with it (Mark, 27 Oct 2026: "i want to ship it with this")
     preset = {"name": source, "server": env["IPTV_XTREAM_URL"], "groups": groups}
     if guides:
         preset["guides"] = guides
-    preset["lock"] = lock_login(code, env["IPTV_XTREAM_USERNAME"], env["IPTV_XTREAM_PASSWORD"])
+    # the Web sites' sign-ins ride in the same lock, by host (Mark, 5 Dec 2026: "store the passwords for the web
+    # logins somewhere")
+    site_logins = {}
+    for login in logins:
+        site = next((x for x in sites if x["name"].lower() == login["name"].lower()), None)
+        if site is None:
+            sys.exit(f"the login for {login['name']!r} names no site of the Web section")
+        site_logins[site_host(site["url"])] = {"user": login["user"], "password": login["password"]}
+    preset["lock"] = lock_login(code, env["IPTV_XTREAM_USERNAME"], env["IPTV_XTREAM_PASSWORD"], site_logins)
     house = {"presets": [preset], "sites": sites}
     if web_guide:
         house["web_guide"] = web_guide
@@ -177,6 +204,7 @@ def main():
     out.write_text(json.dumps(house, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     teams = len(house.get("myteams", {}).get("config", {}).get("teams", []))
     print(f"wrote {out}: {len(groups)} groups, {len(sites)} sites" + (", their guide" if web_guide else "")
+          + (f", {len(site_logins)} site sign-ins in the lock" if site_logins else "")
           + (f", My Teams ({teams} teams)" if myteams else ""))
     if a.check:
         check(env, groups)

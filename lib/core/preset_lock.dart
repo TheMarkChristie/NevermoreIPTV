@@ -17,6 +17,8 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
+import 'site_logins.dart';
+
 class PresetLock {
   const PresetLock({
     required this.n,
@@ -65,10 +67,14 @@ class PresetLock {
 }
 
 class PresetLogin {
-  const PresetLogin(this.username, this.password);
+  const PresetLogin(this.username, this.password, {this.sites = const {}});
 
   final String username;
   final String password;
+
+  /// The Web sites' own sign-ins, by host (site_logins.dart siteHost), when the house file carries them (5 Dec
+  /// 2026): kept on the TV with the code, and filled into the sites' forms by the browser.
+  final Map<String, SiteLogin> sites;
 }
 
 /// Opens the lock with [code] in another isolate (scrypt takes a second or more on a TV); null when the code is not
@@ -83,7 +89,17 @@ PresetLogin? unlockPresetSync(PresetLock lock, String code) {
     final plain = gcm.process(lock.data);
     final j = jsonDecode(utf8.decode(plain));
     if (j is! Map || j['username'] is! String || j['password'] is! String) return null;
-    return PresetLogin(j['username'] as String, j['password'] as String);
+    final sites = <String, SiteLogin>{};
+    final raw = j['sites'];
+    if (raw is Map) {
+      for (final e in raw.entries) {
+        final v = e.value;
+        if (v is Map && v['user'] is String && v['password'] is String) {
+          sites['${e.key}'.toLowerCase()] = SiteLogin(v['user'] as String, v['password'] as String);
+        }
+      }
+    }
+    return PresetLogin(j['username'] as String, j['password'] as String, sites: sites);
   } catch (_) {
     return null;
   }
@@ -97,7 +113,16 @@ PresetLock lockPreset(
   required Uint8List nonce,
   int n = 16384,
 }) {
-  final text = utf8.encode(jsonEncode({'username': login.username, 'password': login.password}));
+  final text = utf8.encode(
+    jsonEncode({
+      'username': login.username,
+      'password': login.password,
+      if (login.sites.isNotEmpty)
+        'sites': {
+          for (final e in login.sites.entries) e.key: {'user': e.value.user, 'password': e.value.password},
+        },
+    }),
+  );
   final draft = PresetLock(n: n, r: 8, p: 1, length: code.length, salt: salt, nonce: nonce, data: Uint8List(0));
   final gcm = GCMBlockCipher(AESEngine())
     ..init(true, AEADParameters(KeyParameter(_key(draft, code)), 128, nonce, Uint8List(0)));
