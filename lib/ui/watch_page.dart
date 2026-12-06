@@ -62,10 +62,10 @@ class _WatchPageState extends State<WatchPage> {
   String? _zapCategory;
   bool _guideOpen = false;
 
-  /// 4 was pressed: OK within a few seconds opens the four screens (0.8.0).
+  /// 3 was pressed: OK within a few seconds opens the three screens (0.99.10009; 4 for the four screens since 0.8.0).
   DateTime? _quadArmed;
 
-  /// OK is down; its first repeat makes it a hold, which opens the four screens (0.8.1: a way in without a 4 key).
+  /// OK is down; its first repeat makes it a hold, which opens the three screens (0.8.1: a way in without a number key).
   bool _okDown = false;
   bool _okLong = false;
 
@@ -364,7 +364,7 @@ class _WatchPageState extends State<WatchPage> {
       if (token != _token) return;
       // drawn by an Android SurfaceView, not a Flutter texture: on a real Google TV (22 Oct 2026) the texture showed
       // the picture in one corner with the rest of the screen green
-      // no Android audio focus (0.9.2): this player goes to box one of the four screens as it is, where a second
+      // no Android audio focus (0.9.2): this player goes to box one of the three screens as it is, where a second
       // stream or a site's player taking the focus would pause it (quad_page.dart says more)
       final player = VideoPlayerController.networkUrl(
         Uri.parse(address.url),
@@ -566,7 +566,8 @@ class _WatchPageState extends State<WatchPage> {
 
   Future<void> _openSettings() => _leaveFor(const SettingsPage());
 
-  /// The four screens (0.8.0): the channel playing in one box, the guide in the other three; on return the box's
+  /// The three screens (0.99.10009; the four screens of 0.8.0): the channel playing in the big box, the guide in the
+  /// other two; on return the box's
   /// channel chosen for the full screen plays, else the one from before.
   Future<void> _openQuad() async {
     if (_away) return;
@@ -623,7 +624,7 @@ class _WatchPageState extends State<WatchPage> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (_guideOpen) return KeyEventResult.ignored;
     final k = event.logicalKey;
-    // OK: a short press opens the guide on the way up; a held one (its first repeat) the four screens
+    // OK: a short press opens the guide on the way up; a held one (its first repeat) the three screens
     if (k == LogicalKeyboardKey.select ||
         k == LogicalKeyboardKey.enter ||
         k == LogicalKeyboardKey.numpadEnter ||
@@ -646,10 +647,10 @@ class _WatchPageState extends State<WatchPage> {
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
-    // 4, then OK: the four screens (2 did it for the two screens, 0.99.10003 to 0.99.10005)
-    if (event is KeyDownEvent && (event.character ?? k.keyLabel.replaceFirst('Numpad ', '')) == '4') {
+    // 3, then OK: the three screens (4 did it for the four screens, 2 for the two screens of 0.99.10003 to 0.99.10005)
+    if (event is KeyDownEvent && (event.character ?? k.keyLabel.replaceFirst('Numpad ', '')) == '3') {
       _quadArmed = DateTime.now();
-      _showNotice('4: now OK for the four screens (or hold OK any time)');
+      _showNotice('3: now OK for the three screens (or hold OK any time)');
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.arrowUp ||
@@ -673,7 +674,7 @@ class _WatchPageState extends State<WatchPage> {
     return KeyEventResult.ignored;
   }
 
-  /// A short OK (or the Guide key): the guide, or the four screens when 4 was pressed just before.
+  /// A short OK (or the Guide key): the guide, or the three screens when 3 was pressed just before.
   void _okPressed() {
     final armed = _quadArmed;
     _quadArmed = null;
@@ -799,7 +800,7 @@ class _WatchPageState extends State<WatchPage> {
                   behavior: HitTestBehavior.opaque,
                   onTap: _openGuide,
                   onDoubleTap: () => unawaited(_togglePictureFill()),
-                  // a long press, as a held OK on the remote: the four screens (0.8.2, for phones and tablets)
+                  // a long press, as a held OK on the remote: the three screens (0.8.2, for phones and tablets)
                   onLongPress: () => unawaited(_openQuad()),
                   // on a touch screen: swipe up for the next channel, down for the previous
                   onVerticalDragEnd: (d) {

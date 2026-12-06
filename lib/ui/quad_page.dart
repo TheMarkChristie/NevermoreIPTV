@@ -1,3 +1,9 @@
+/// Three screens (0.99.10009; Mark, 6 Dec 2026, a photo of the real TV in the four screens, "On the 4th selection":
+/// two pictures drew, the third broke up into colour bands and the fourth stayed green - the TV has hardware for only
+/// so many video surfaces at once, which no bitrate changes; "Lets go with 3 screen", then "One big, two small"): box
+/// one at two thirds of the width on the left, boxes two and three stacked on the right at a third each, the three
+/// frames the same height with their edges in line; the channel that was on in box one, the guide in the other two;
+/// 1 to 3 pick a box, 3 then OK (or a held OK, or the bar's Three screens item) opens them. The story before:
 /// The four screens again (0.99.10006; Mark, 6 Dec 2026: "can we go back to 4 screens, just make sure that we use a
 /// lesser bitrate when showing them"): the two-by-two grid in the 0.99.10004 frames, the channel that was on in
 /// box one and the guide in the other three, every box on the smallest copy the provider has (copies.dart now reads
@@ -17,7 +23,7 @@
 /// the picture with the box's number on red and the name on white (Montserrat, the player's font), the picked box
 /// lifted with an ice border and a glow. An unpicked box used to vanish into the backdrop when its picture went dark.
 ///
-/// Keys: 1 to 4 (1 or 2 from 0.99.10003 to 0.99.10005) highlight a box (its sound comes on, the others go quiet); without number
+/// Keys: 1 to 3 (1 to 4 in the four screens, 1 or 2 from 0.99.10003 to 0.99.10005) highlight a box (its sound comes on, the others go quiet); without number
 /// keys (Mark, 7 Nov 2026: "Not many remotes have numbers on them") the arrows do: on a picture box they move the
 /// highlight, and in a guide box Up from the bar, Left past All or Right past Settings move it on (the guide's edges).
 /// In a guide box the other keys are the guide's as ever; OK on a channel plays it in that box. On a picture box OK (or
@@ -137,9 +143,12 @@ class _Box {
 }
 
 class _QuadPageState extends State<QuadPage> {
-  /// Four again since 0.99.10006 (two from 0.99.10003 to 0.99.10005).
-  final _boxes = List.generate(4, (_) => _Box());
+  /// Three since 0.99.10009 (four from 0.99.10006, two from 0.99.10003 to 0.99.10005).
+  final _boxes = List.generate(3, (_) => _Box());
   int _highlight = 0;
+
+  /// The small box the highlight was last on: Left or Right from the big box goes back there.
+  int _lastSmall = 1;
   final _keys = FocusNode(debugLabel: 'quad');
   bool _selectHeld = false;
   bool _longDone = false;
@@ -165,7 +174,7 @@ class _QuadPageState extends State<QuadPage> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusHighlight();
-      _say('Arrows past the edge of a box move to another  -  OK on a picture: Full screen  -  1 to 4 pick a box');
+      _say('Arrows past the edge of a box move to another  -  OK on a picture: Full screen  -  1 to 3 pick a box');
     });
   }
 
@@ -206,6 +215,7 @@ class _QuadPageState extends State<QuadPage> {
     if (i != _highlight) _say('Box ${i + 1}', seconds: 2);
     setState(() {
       _highlight = i;
+      if (i > 0) _lastSmall = i;
       // a site box left behind gives its pointer up, so the arrows pass through it next time
       for (final (j, box) in _boxes.indexed) {
         if (j != i && box.isSite) box.browsing = false;
@@ -476,24 +486,28 @@ class _QuadPageState extends State<QuadPage> {
       unawaited(_leave(const QuadLeave()));
       return;
     }
-    _say('Arrows past the edge of a box move on  -  OK on a picture: Full screen  -  Back with four guides leaves');
+    _say('Arrows past the edge of a box move on  -  OK on a picture: Full screen  -  Back with three guides leaves');
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final k = event.logicalKey;
     final digit = event.character ?? k.keyLabel.replaceFirst('Numpad ', '');
-    // 1 to 4: that box, from anywhere (a guide's keys leave the digits alone)
-    if (event is KeyDownEvent && RegExp(r'^[1-4]$').hasMatch(digit)) {
+    // 1 to 3: that box, from anywhere (a guide's keys leave the digits alone)
+    if (event is KeyDownEvent && RegExp(r'^[1-3]$').hasMatch(digit)) {
       _setHighlight(int.parse(digit) - 1);
       return KeyEventResult.handled;
     }
     // arrows reach here from a picture box, or from a guide box's edge (Up from its bar, Left past All, Right past
     // Settings): the highlight moves to the box beside or above / below, round the ring
     if (event is KeyDownEvent || event is KeyRepeatEvent) {
-      // the two-by-two grid: Left and Right the box beside, Up and Down the box above or below
+      // one big, two small: Left and Right cross between the big box and the small box the highlight was last on
+      // (the top one at first); Up and Down from the big box go to the top or the bottom small box, and between
+      // the small boxes they swap (round the ring)
+      final big = _highlight == 0;
       final next = switch (k) {
-        LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight => _highlight ^ 1,
-        LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowDown => _highlight ^ 2,
+        LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight => big ? _lastSmall : 0,
+        LogicalKeyboardKey.arrowUp => big ? 1 : 3 - _highlight,
+        LogicalKeyboardKey.arrowDown => big ? 2 : 3 - _highlight,
         _ => -1,
       };
       if (next >= 0) {
@@ -578,33 +592,43 @@ class _QuadPageState extends State<QuadPage> {
     );
   }
 
-  /// The TV: the four frames two by two, each picture 16:9 as large as its quarter allows, centred in it.
-  Widget _grid(TextTheme text, double gap) => Column(
-    children: [
-      Expanded(child: _pair(text, gap, 0)),
-      SizedBox(height: gap),
-      Expanded(child: _pair(text, gap, 2)),
-    ],
-  );
-
-  /// A row of the grid: boxes [first] and the next, side by side.
-  Widget _pair(TextTheme text, double gap, int first) => Row(
-    children: [
-      Expanded(child: Center(child: _framed(text, first))),
-      SizedBox(width: gap),
-      Expanded(child: Center(child: _framed(text, first + 1))),
-    ],
-  );
-
-  /// A frame sized for the room it has: the picture 16:9 as wide as the room allows, the bar below it.
-  Widget _framed(TextTheme text, int i) => LayoutBuilder(
+  /// The TV, one big and two small (0.99.10009): box one at two thirds of the width on the left, boxes two and three
+  /// stacked on the right at a third each, every picture 16:9, the three frames the same height with their edges in
+  /// line (the big picture is as much wider as the small frames' bars and the gap make their column taller), the group
+  /// as large as the screen allows and centred in it.
+  Widget _grid(TextTheme text, double gap) => LayoutBuilder(
     builder: (context, c) {
-      final picture = math.min(c.maxWidth - _frameSide, (c.maxHeight - _frameExtra) * 16 / 9);
-      return SizedBox(width: picture + _frameSide, height: picture * 9 / 16 + _frameExtra, child: _box(text, i));
+      // the small picture's width: what the width allows (three of them across, the big one wider by the bars' share)
+      // or what the height allows (two small frames and the gap)
+      final barsShare = (_frameExtra + gap) * 16 / 9;
+      final small = math.max(
+        0.0,
+        math.min((c.maxWidth - 2 * _frameSide - gap - barsShare) / 3, (c.maxHeight - 2 * _frameExtra - gap) * 8 / 9),
+      );
+      final smallHeight = small * 9 / 16 + _frameExtra;
+      final column = 2 * smallHeight + gap;
+      final big = (column - _frameExtra) * 16 / 9;
+      return Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(width: big + _frameSide, height: column, child: _box(text, 0)),
+            SizedBox(width: gap),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: small + _frameSide, height: smallHeight, child: _box(text, 1)),
+                SizedBox(height: gap),
+                SizedBox(width: small + _frameSide, height: smallHeight, child: _box(text, 2)),
+              ],
+            ),
+          ],
+        ),
+      );
     },
   );
 
-  /// An upright phone or tablet: the four boxes in a column that scrolls, a picture box 16:9, a guide box taller.
+  /// An upright phone or tablet: the three boxes in a column that scrolls, a picture box 16:9, a guide box taller.
   Widget _column(TextTheme text, double gap) {
     final size = MediaQuery.sizeOf(context);
     final width = size.width - overscanOf(context).horizontal;

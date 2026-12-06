@@ -63,14 +63,14 @@ class GuideView extends StatefulWidget {
   /// A Web site opened from its start (a held OK on it), rather than where it was left.
   final void Function(PlayableChannel site) onOpenSite;
 
-  /// Whether this guide has the keys: of the four screens' guides (quad_page.dart) only the highlighted box's does.
+  /// Whether this guide has the keys: of the three screens' guides (quad_page.dart) only the highlighted box's does.
   final bool active;
 
-  /// The bar's Four screens item, when the guide offers it (not inside a box). Mark, 7 Nov 2026: "Not many remotes
+  /// The bar's Three screens item (Four screens until 0.99.10008), when the guide offers it (not inside a box). Mark, 7 Nov 2026: "Not many remotes
   /// have numbers on them" - the way in without a 4 key.
   final VoidCallback? onQuad;
 
-  /// Inside one of the four screens' boxes: Up from the bar, Left past All and Right past Settings are not taken, so
+  /// Inside one of the three screens' boxes: Up from the bar, Left past All and Right past Settings are not taken, so
   /// the box's page can move the highlight on (a remote without numbers reaches the other boxes that way).
   final bool inBox;
 
@@ -102,7 +102,7 @@ class _GuideViewState extends State<GuideView> {
 
   double get _labelWidth => _upright ? 150.0 : 230.0;
 
-  /// The Four screens item, after the categories; -1 without one.
+  /// The Three screens item, after the categories; -1 without one.
   int get _quadIndex => widget.onQuad == null ? -1 : widget.categories.length + 1;
   int get _extra => widget.onQuad == null ? 0 : 1;
   int get _searchIndex => widget.categories.length + 1 + _extra;
@@ -508,7 +508,7 @@ class _GuideViewState extends State<GuideView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_upright) ...[
-              // in one of the four screens' boxes there is no picture to preview: the room goes to the grid
+              // in one of the three screens' boxes there is no picture to preview: the room goes to the grid
               if (!widget.inBox) ...[AspectRatio(aspectRatio: 16 / 9, child: preview), const SizedBox(height: 10)],
               SizedBox(height: 100, child: ClipRect(child: _detailsPanel(text, descLines: 1))),
             ] else
@@ -539,7 +539,7 @@ class _GuideViewState extends State<GuideView> {
   Widget _detailsPanel(TextTheme text, {int descLines = 3}) {
     if (_onBar) {
       final hint = _barIndex == _quadIndex
-          ? 'OK: the four screens - this channel in one, the guide in three.'
+          ? 'OK: three screens - this channel in the big box, the guide in the two small ones.'
           : _barIndex == _searchIndex
           ? 'OK: search the guide for a show.'
           : _barIndex == _vpnIndex
@@ -615,7 +615,7 @@ class _GuideViewState extends State<GuideView> {
     final names = [
       'All',
       for (final c in widget.categories) c.name,
-      if (widget.onQuad != null) 'Four screens',
+      if (widget.onQuad != null) 'Three screens',
       'Search',
       vpn.label,
       'Settings',
