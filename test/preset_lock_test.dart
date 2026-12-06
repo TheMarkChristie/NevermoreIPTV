@@ -48,6 +48,25 @@ void main() {
     expect(await presetForCode(presets, ''), isNull);
   });
 
+  test('one code may open several presets: every one is found, in file order', () async {
+    final second = lockPreset('12345678', const PresetLogin('u2', 'p2'), salt: Uint8List(16), nonce: Uint8List(12));
+    final presets = [
+      ...presetsFromJson({
+        'presets': [
+          {'code': '4242', 'name': 'Plain', 'groups': []},
+          {'name': 'Locked', 'server': 'http://h:80', 'groups': [], 'lock': _lock},
+        ],
+      }),
+      Preset(name: 'Second', server: 'http://h2:80', lock: second),
+    ];
+    final found = await presetsForCode(presets, '12345678');
+    expect(found.map((f) => f.$1.name), ['Locked', 'Second']);
+    expect(found.map((f) => f.$2!.username), ['u1', 'u2']);
+    expect((await presetsForCode(presets, '4242')).map((f) => f.$1.name), ['Plain']);
+    expect(await presetsForCode(presets, '00000000'), isEmpty);
+    expect((await presetForCode(presets, '12345678'))!.$1.name, 'Locked');
+  });
+
   test('the Dart lock round-trips, for the tests of what the TV does with it', () {
     final made = lockPreset('777777', const PresetLogin('a', 'b'), salt: Uint8List(16), nonce: Uint8List(12));
     expect(made.length, 6);

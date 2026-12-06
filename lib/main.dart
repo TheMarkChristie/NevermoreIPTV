@@ -103,6 +103,7 @@ Future<String?> applySetup(Map<Object?, Object?>? setup) async {
     // once the list is read (the TV opens meanwhile), with its own line on the screen
     unawaited(
       applyPresetCode(library, code).then((line) {
+        debugPrint('install script: $line');
         setupNotices.value = null;
         setupNotices.value = 'Install script: $line';
       }),

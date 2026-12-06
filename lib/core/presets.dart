@@ -15,6 +15,11 @@
 /// A preset may carry its login, locked with the code (preset_lock.dart): then "code" is not in the file, "lock" is,
 /// and the preset is found by the code opening it; the source is added from the login when the TV lacks it. Without a
 /// login the source must be on the TV, or is asked for with the server filled in.
+///
+/// Several presets may share one code (0.99.10005: a second provider for the Norwegian channels): the code applies
+/// every one of them, each on its own source. A preset without groups is a connection only: its source is added
+/// with the login and its channels are left to the viewer to tick (Mark, 6 Dec 2026: "just add the connection to
+/// the standard connections then I can manage the channels").
 library;
 
 import 'dart:convert';
@@ -205,19 +210,27 @@ Future<MyTeamsSetup?> loadMyTeams() async => myTeamsFromJson(await _houseFile())
 
 /// The preset a code opens, with its login when it carries one: a plain code is matched outright, a locked preset by
 /// the code unlocking it (slow on purpose, a second or more each). Null when no preset answers to the code.
-Future<(Preset, PresetLogin?)?> presetForCode(List<Preset> presets, String code) async {
+Future<(Preset, PresetLogin?)?> presetForCode(List<Preset> presets, String code) async =>
+    (await presetsForCode(presets, code)).firstOrNull;
+
+/// Every preset the code opens, in file order: the plain ones with that code, and the locked ones it unlocks (each
+/// takes a second), with the login the lock held. Several presets share one code when the house has more than one
+/// provider (0.99.10005).
+Future<List<(Preset, PresetLogin?)>> presetsForCode(List<Preset> presets, String code) async {
   final typed = code.trim();
-  if (typed.isEmpty) return null;
+  final found = <(Preset, PresetLogin?)>[];
+  if (typed.isEmpty) return found;
   for (final p in presets) {
-    if (p.code != null && p.code == typed) return (p, null);
-  }
-  for (final p in presets) {
+    if (p.code != null) {
+      if (p.code == typed) found.add((p, null));
+      continue;
+    }
     final lock = p.lock;
     if (lock == null || lock.length != typed.length) continue;
     final login = await unlockPreset(lock, typed);
-    if (login != null) return (p, login);
+    if (login != null) found.add((p, login));
   }
-  return null;
+  return found;
 }
 
 /// The preset's source, added from the login that came with its code: checked with the provider (an XtreamError says
@@ -262,9 +275,18 @@ class PresetResult {
 /// A preset code handed in by the install script (`-Preset`): applied to its source when the TV has it, once that
 /// source's list is read. Returns a line for the notice on the TV ("preset My provider: 242 channels"), or why not.
 Future<String> applyPresetCode(Library lib, String code) async {
-  final found = await presetForCode(await loadPresets(), code);
-  if (found == null) return 'no preset has that code';
-  final (p, login) = found;
+  final found = await presetsForCode(await loadPresets(), code);
+  if (found.isEmpty) return 'no preset has that code';
+  // every preset the code opens, one after the other (each signs in to its own provider), a line about each
+  final lines = <String>[];
+  for (final (p, login) in found) {
+    lines.add(await _applyOpened(lib, p, login));
+  }
+  return lines.join('; ');
+}
+
+/// One opened preset applied: its source added from the login when the TV lacks it, its list waited for, its ticks.
+Future<String> _applyOpened(Library lib, Preset p, PresetLogin? login) async {
   if (login != null && login.sites.isNotEmpty) await siteLogins.rememberHosts(login.sites);
   var source = presetSource(p, lib.sources);
   if (source == null) {
@@ -276,6 +298,11 @@ Future<String> applyPresetCode(Library lib, String code) async {
     } catch (err) {
       return 'preset ${p.name}: the login could not be checked: $err';
     }
+  }
+  if (p.groups.isEmpty) {
+    // a connection only: the channels are the viewer's to tick (Settings > the source's card > Manage channels)
+    await tickPresetGuides(lib, p);
+    return 'preset ${p.name}: connected, its channels are yours to pick';
   }
   await lib.whenListRead(source.id).timeout(const Duration(seconds: 90), onTimeout: () {});
   final catalog = lib.catalogs[source.id];

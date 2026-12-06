@@ -13,7 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 /// The version this build is, shown in Settings and compared with the releases. Checked against pubspec.yaml by a test.
-const appVersion = '0.99.10004';
+const appVersion = '0.99.10005';
 
 /// GitHub's "latest release" answer for the app. A build for a check on the emulator can point it at a local file:
 /// --dart-define=NV_UPDATE_API=http://10.0.2.2:8000/latest.json
@@ -96,11 +96,7 @@ int compareVersions(String a, String b) {
 }
 
 /// Asks GitHub for the latest release: null when there is none yet (404) or it carries no APK.
-Future<Release?> fetchLatestRelease(
-  http.Client client, {
-  String api = releasesApi,
-  String userAgent = 'IPTV',
-}) async {
+Future<Release?> fetchLatestRelease(http.Client client, {String api = releasesApi, String userAgent = 'IPTV'}) async {
   final resp = await client
       .get(Uri.parse(api), headers: {'Accept': 'application/vnd.github+json', 'User-Agent': userAgent})
       .timeout(const Duration(seconds: 20));

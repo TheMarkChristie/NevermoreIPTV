@@ -16,6 +16,10 @@ The list (kept out of the repository) holds:
     - GROUP -> Name: ...        the group shown on the TV as Name
     Web guide: <url>            an XMLTV guide for the Web category's sites (matched by host or name), e.g. the one a
                                 house's Home Assistant hosts at /myteams/guide.xml
+    ## Channels: Name           a second provider (0.99.10005), a preset of its own opened by the same code; its
+    Env: <.env>                 section names the .env with its IPTV_XTREAM_URL, _USERNAME and _PASSWORD,
+    Guides: NO                  may name guide files of its own, and lists its groups as above - or none: the
+    - GROUP -> Name: all        connection alone, its channels ticked on the TV (Mark, 6 Dec 2026)
     ## Web
     - Name: https://...         a site for the guide's Web category
 
@@ -45,16 +49,24 @@ def read_env(path):
 
 
 def read_list(path):
-    """(code, source name, guides, groups, sites, (My Teams config path, My Teams address), Web guide, logins) from
-    the list. Logins: the "## Logins" lines `- <Web site name>: <user> / <password>`, locked with the code."""
+    """(code, source name, guides, groups, sites, (My Teams config path, My Teams address), Web guide, logins, more
+    providers) from the list. Logins: the "## Logins" lines `- <Web site name>: <user> / <password>`, locked with
+    the code. More providers: the `## Channels: Name` sections, {name: {"env", "guides", "groups"}}."""
     code = source = myteams = myteams_url = web_guide = None
     guides = []
     groups, sites, logins = [], [], []
+    extras = {}
+    current = None  # the `## Channels: Name` provider whose section is being read
     section = None
     for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if line.startswith("## "):
             section = line[3:].strip().lower()
+            current = None
+            if section.startswith("channels:"):
+                name = line[3:].split(":", 1)[1].strip()
+                current = extras.setdefault(name, {"env": None, "guides": [], "groups": []})
+                section = "channels"
             continue
         if line.lower().startswith("code:"):
             code = line.split(":", 1)[1].strip()
@@ -66,9 +78,17 @@ def read_list(path):
             web_guide = line.split(":", 1)[1].strip()
         elif line.lower().startswith("my teams:"):
             myteams = line.split(":", 1)[1].strip()
+        elif line.lower().startswith("env:"):
+            if current is None:
+                sys.exit("an Env: line belongs in a `## Channels: Name` section")
+            current["env"] = line.split(":", 1)[1].strip()
         elif line.lower().startswith("guides:"):
             # epgshare01 files ticked with the picks (lib/core/guide.dart epgFiles codes: UK, NO, US, US_SPORTS, CA...)
-            guides = [g.strip().upper() for g in line.split(":", 1)[1].split(",") if g.strip()]
+            found = [g.strip().upper() for g in line.split(":", 1)[1].split(",") if g.strip()]
+            if current is None:
+                guides = found
+            else:
+                current["guides"] = found
         elif not line.startswith("- ") or "`" in line:
             continue
         elif section == "channels":
@@ -81,7 +101,7 @@ def read_list(path):
                 entry["all"] = True
             else:
                 entry["channels"] = [p.strip().lower() for p in picks.split(";") if p.strip()]
-            groups.append(entry)
+            (groups if current is None else current["groups"]).append(entry)
         elif section == "web":
             m = re.match(r"^- (.+?):\s+(https?://\S+)$", line)
             if m:
@@ -96,7 +116,7 @@ def read_list(path):
                 sys.exit(f"a login line needs `- Site name: user / password`: {line}")
     if not code or not source:
         sys.exit("the list needs a Code: and a Source: line")
-    return code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins
+    return code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins, extras
 
 
 def provider_call(base, user, password, action):
@@ -135,6 +155,9 @@ def check(env, groups):
             ticked += [h for h in hits if h not in ticked]
         print(f"  {label}: {len(ticked)} - {' | '.join(ticked)}")
         total += len(ticked)
+    if not groups:
+        # a connection only (no group lines): what the TV will offer to tick
+        print(f"  no group lines: the connection alone, {len(streams)} channels in {len(categories)} groups to tick on the TV")
     print(f"{total} channels, {problems} line(s) to look at")
 
 
@@ -172,7 +195,7 @@ def main():
     args.add_argument("--check", action="store_true")
     args.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "assets/house/presets.json"))
     a = args.parse_args()
-    code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins = read_list(a.list)
+    code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins, extras = read_list(a.list)
     env = read_env(a.env)
     # no plain code in the file: the login is locked with it (Mark, 27 Oct 2026: "i want to ship it with this")
     preset = {"name": source, "server": env["IPTV_XTREAM_URL"], "groups": groups}
@@ -187,7 +210,19 @@ def main():
             sys.exit(f"the login for {login['name']!r} names no site of the Web section")
         site_logins[site_host(site["url"])] = {"user": login["user"], "password": login["password"]}
     preset["lock"] = lock_login(code, env["IPTV_XTREAM_USERNAME"], env["IPTV_XTREAM_PASSWORD"], site_logins)
-    house = {"presets": [preset], "sites": sites}
+    presets = [preset]
+    # the other providers (0.99.10005): a preset each, its login from its own .env, locked with the same code; the
+    # app applies every preset the code opens
+    for name, extra in extras.items():
+        if not extra["env"]:
+            sys.exit(f"`## Channels: {name}` needs an Env: line naming its .env")
+        more = read_env(extra["env"])
+        other = {"name": name, "server": more["IPTV_XTREAM_URL"], "groups": extra["groups"]}
+        if extra["guides"]:
+            other["guides"] = extra["guides"]
+        other["lock"] = lock_login(code, more["IPTV_XTREAM_USERNAME"], more["IPTV_XTREAM_PASSWORD"])
+        presets.append(other)
+    house = {"presets": presets, "sites": sites}
     if web_guide:
         house["web_guide"] = web_guide
     if myteams:
@@ -205,9 +240,13 @@ def main():
     teams = len(house.get("myteams", {}).get("config", {}).get("teams", []))
     print(f"wrote {out}: {len(groups)} groups, {len(sites)} sites" + (", their guide" if web_guide else "")
           + (f", {len(site_logins)} site sign-ins in the lock" if site_logins else "")
-          + (f", My Teams ({teams} teams)" if myteams else ""))
+          + (f", My Teams ({teams} teams)" if myteams else "")
+          + (f", {len(extras)} more provider(s): {', '.join(extras)}" if extras else ""))
     if a.check:
         check(env, groups)
+        for name, extra in extras.items():
+            print(f"-- {name}")
+            check(read_env(extra["env"]), extra["groups"])
 
 
 main()

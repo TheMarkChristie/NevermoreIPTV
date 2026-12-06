@@ -84,30 +84,34 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _tryCode(String typed) async {
     final presets = await loadPresets();
     if (!mounted) return;
-    final preset = presets.where((p) => p.code != null && typed.endsWith(p.code!)).firstOrNull;
-    if (preset == null) {
-      // a locked preset: the last digits, as many as its code has, tried once they are there
-      for (final p in presets) {
-        final lock = p.lock;
-        if (lock == null || typed.length < lock.length) continue;
-        final tail = typed.substring(typed.length - lock.length);
-        if (!_tried.add(tail)) continue;
-        final login = await unlockPreset(lock, tail);
-        if (!mounted) return;
-        if (login != null) {
-          _typedTimer?.cancel();
-          setState(_clearTyped);
-          await _applyPreset(p, login: login);
-          return;
-        }
+    // every preset the digits open, in file order (several share one code when the house has a second provider,
+    // 0.99.10005): a plain code by the last digits; a locked preset tried with the last digits, as many as its code
+    // has, once they are there and once only - per preset, as two locks may be the same length
+    final found = <(Preset, PresetLogin?)>[];
+    for (final p in presets) {
+      if (p.code != null) {
+        if (typed.endsWith(p.code!)) found.add((p, null));
+        continue;
       }
+      final lock = p.lock;
+      if (lock == null || typed.length < lock.length) continue;
+      final tail = typed.substring(typed.length - lock.length);
+      if (!_tried.add('${p.name}:$tail')) continue;
+      final login = await unlockPreset(lock, tail);
+      if (!mounted) return;
+      if (login != null) found.add((p, login));
+    }
+    if (found.isEmpty) {
       // eight digits or more and nothing matches: say so (a slip of the finger, or a copy built without presets)
       if (typed.length >= 8) setState(() => _noSuchCode = true);
       return;
     }
     _typedTimer?.cancel();
     setState(_clearTyped);
-    await _applyPreset(preset);
+    for (final (p, login) in found) {
+      await _applyPreset(p, login: login);
+      if (!mounted) return;
+    }
   }
 
   /// The code typed on the TV keyboard: most remotes have no number keys (Mark, 24 Oct 2026: "the hidden code doesn
@@ -124,17 +128,20 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (code == null || code.trim().isEmpty || !mounted) return;
-    (Preset, PresetLogin?)? found;
+    var found = <(Preset, PresetLogin?)>[];
     final presets = await loadPresets();
     if (!mounted) return;
-    // a locked preset takes a second or more to open
-    final ok = await _waitFor('Checking the code...', presetForCode(presets, code).then((f) => found = f));
+    // a locked preset takes a second or more to open; every preset the code opens is applied, one after the other
+    final ok = await _waitFor('Checking the code...', presetsForCode(presets, code).then((f) => found = f));
     if (!mounted) return;
-    if (!ok || found == null) {
+    if (!ok || found.isEmpty) {
       await _tell('No preset has that code', 'Check the code and try again.');
       return;
     }
-    await _applyPreset(found!.$1, login: found!.$2);
+    for (final (p, login) in found) {
+      await _applyPreset(p, login: login);
+      if (!mounted) return;
+    }
   }
 
   /// The preset's channels on its source; without that source yet, Add a source opens with its name and server, and
@@ -180,6 +187,13 @@ class _SettingsPageState extends State<SettingsPage> {
       if (source == null || !mounted) return;
     }
     final id = source.id;
+    if (p.groups.isEmpty) {
+      // a connection only (no groups in the preset): the channels are picked on the source's card
+      await tickPresetGuides(library, p);
+      if (!mounted) return;
+      await _tell('${source.name} is connected', 'Pick its channels with Manage channels on its card.');
+      return;
+    }
     if (library.catalogs[id] == null) {
       final read = await _waitFor('Reading the channel list of ${source.name}...', library.whenListRead(id));
       if (!mounted) return;
