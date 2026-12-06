@@ -9,6 +9,10 @@
 /// OK, while watching); a held OK on a box offers Full screen and Guide here; the boxes play the smaller copies
 /// (copies.dart smallerCopy: SD, else HD, else FHD) and a provider's stream limit keeps a box on the guide; the raven
 /// backdrop (tools/make_backdrop.py) under the grid.
+/// The frames (0.99.10004; Mark: "Do we need to have a frame around the rest of them? if so make it look like the
+/// cmhjem player"): each box in the CMHjem player's panel blue with a soft shadow and rounded corners, a bar below
+/// the picture with the box's number on red and the name on white (Montserrat, the player's font), the picked box
+/// lifted with an ice border and a glow. An unpicked box used to vanish into the backdrop when its picture went dark.
 ///
 /// Keys: 1 or 2 (1 to 4 before 0.99.10003) highlight a box (its sound comes on, the others go quiet); without number
 /// keys (Mark, 7 Nov 2026: "Not many remotes have numbers on them") the arrows do: on a picture box they move the
@@ -36,6 +40,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +55,25 @@ import '../core/web.dart';
 import 'guide_view.dart';
 import 'tv.dart';
 import 'web_page.dart';
+
+/// The CMHjem player's colours (MyTeamsTV's src/index.html; Mark: "the 2 blues and the red"), for the frames.
+const _cmhDeep = Color(0xFF001628);
+const _cmhPanel = Color(0xFF0B2740);
+const _cmhPanelOn = Color(0xFF123A5C);
+const _cmhIce = Color(0xFF99D9D9);
+const _cmhLine = Color(0xFF355464);
+const _cmhRed = Color(0xFFE9072B);
+
+/// A frame's measures: the border, the room round the picture, the corners (the player's 18 px on its 1920 px canvas
+/// is 9 here, its 12 px 6), the bar below the picture. _frameExtra is a frame's height beyond its picture.
+const _frameBorder = 2.0;
+const _framePad = 6.0;
+const _frameRadius = 9.0;
+const _pictureRadius = 6.0;
+const _barGap = 4.0;
+const _barHeight = 26.0;
+const _frameSide = 2 * (_frameBorder + _framePad);
+const _frameExtra = _frameSide + _barGap + _barHeight;
 
 /// How the four screens were left: the channel for the full screen (null: the one from before), or a page to open.
 class QuadLeave {
@@ -508,7 +532,7 @@ class _QuadPageState extends State<QuadPage> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    const gap = 4.0;
+    const gap = 10.0;
     final upright = isUpright(context);
     return PopScope(
       canPop: false,
@@ -525,8 +549,13 @@ class _QuadPageState extends State<QuadPage> {
               fit: StackFit.expand,
               children: [
                 Image.asset('assets/brand/backdrop.png', fit: BoxFit.cover),
-                // edge to edge: the boxes take all the screen there is
-                upright ? Padding(padding: overscanOf(context), child: _column(text, gap)) : _grid(text, gap),
+                // nearly edge to edge: the frames take all the screen there is but a gap
+                upright
+                    ? Padding(padding: overscanOf(context), child: _column(text, gap))
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: gap),
+                        child: _grid(text, gap),
+                      ),
                 if (_note != null)
                   Positioned(
                     top: overscanOf(context).top,
@@ -548,22 +577,21 @@ class _QuadPageState extends State<QuadPage> {
     );
   }
 
-  /// The TV's two-by-two grid.
-  /// The TV: the two boxes side by side, each 16:9 at half the width, centred in the height that is left.
+  /// The TV: the two frames side by side, each picture 16:9 at half the width, centred in the height that is left.
   Widget _grid(TextTheme text, double gap) => Row(
     children: [
-      Expanded(
-        child: Center(
-          child: AspectRatio(aspectRatio: 16 / 9, child: _box(text, 0)),
-        ),
-      ),
+      Expanded(child: Center(child: _framed(text, 0))),
       SizedBox(width: gap),
-      Expanded(
-        child: Center(
-          child: AspectRatio(aspectRatio: 16 / 9, child: _box(text, 1)),
-        ),
-      ),
+      Expanded(child: Center(child: _framed(text, 1))),
     ],
+  );
+
+  /// A frame sized for the room it has: the picture 16:9 as wide as the room allows, the bar below it.
+  Widget _framed(TextTheme text, int i) => LayoutBuilder(
+    builder: (context, c) {
+      final picture = math.min(c.maxWidth - _frameSide, (c.maxHeight - _frameExtra) * 16 / 9);
+      return SizedBox(width: picture + _frameSide, height: picture * 9 / 16 + _frameExtra, child: _box(text, i));
+    },
   );
 
   /// An upright phone or tablet: the two boxes in a column that scrolls, a picture box 16:9, a guide box taller.
@@ -573,41 +601,130 @@ class _QuadPageState extends State<QuadPage> {
     return ListView(
       children: [
         for (var i = 0; i < _boxes.length; i++) ...[
-          SizedBox(height: _boxes[i].picture ? width * 9 / 16 : size.height * 0.62, child: _box(text, i)),
+          SizedBox(
+            height: (_boxes[i].picture ? (width - _frameSide) * 9 / 16 : size.height * 0.62) + _frameExtra,
+            child: _box(text, i),
+          ),
           if (i < _boxes.length - 1) SizedBox(height: gap),
         ],
       ],
     );
   }
 
+  /// A box in its frame, as the CMHjem player's: the panel blue with a soft shadow and rounded corners, the picture
+  /// inside and the bar below; the picked box (the one with the sound) lifted, with an ice border and a glow, seen
+  /// over any picture. A tap picks the box; the guide's own taps (a channel, the bar) come first.
   Widget _box(TextTheme text, int i) {
     final box = _boxes[i];
     final on = i == _highlight;
-    // the picked box (the one with the sound): a light border with a glow, seen over any picture
-    return Container(
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: Colors.black,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: on ? const Color(0xFFDDE8FF) : tvSurface, width: on ? 4 : 1),
-        boxShadow: on
-            ? [BoxShadow(color: const Color(0xFFDDE8FF).withAlpha(140), blurRadius: 14, spreadRadius: 1)]
-            : null,
-      ),
-      // a tap picks the box; the guide's own taps (a channel, the bar) come first
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () {
-          if (!on) _setHighlight(i);
-        },
-        child: box.guide
-            ? _guide(i, on)
-            : box.isSite
-            ? _site(text, i, box, on)
-            : _picture(text, i, box, on),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        if (!on) _setHighlight(i);
+      },
+      child: Container(
+        padding: const EdgeInsets.all(_framePad),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [on ? _cmhPanelOn : _cmhPanel, _cmhDeep],
+          ),
+          borderRadius: BorderRadius.circular(_frameRadius),
+          border: Border.all(color: on ? _cmhIce : _cmhLine, width: _frameBorder),
+          boxShadow: [
+            const BoxShadow(color: Color(0x59000000), blurRadius: 15, offset: Offset(0, 6)),
+            if (on) BoxShadow(color: _cmhIce.withAlpha(120), blurRadius: 14, spreadRadius: 1),
+          ],
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(_pictureRadius),
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: box.guide
+                      ? _guide(i, on)
+                      : box.isSite
+                      ? _site(text, i, box, on)
+                      : _picture(text, i, box, on),
+                ),
+              ),
+            ),
+            const SizedBox(height: _barGap),
+            _bar(i, box, on),
+          ],
+        ),
       ),
     );
   }
+
+  /// The bar under the picture, as the CMHjem player's lower bar: the box's number on red, the name on white and a
+  /// note in a chip (the copy's quality, the pointer hint, the guide's OK). By touch it picks the box, and on the
+  /// picked box opens its menu (a guide box has none).
+  Widget _bar(int i, _Box box, bool on) {
+    final name = box.guide ? 'Guide' : box.channel!.name;
+    final String? note;
+    if (box.guide) {
+      note = on ? 'OK plays a channel here' : null;
+    } else if (box.isSite) {
+      note = on && !box.browsing ? 'OK: the pointer' : null;
+    } else {
+      note = box.copy == null ? null : '${qualityWord(box.copy!.name)} copy';
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (!on) {
+          _setHighlight(i);
+        } else if (!box.guide) {
+          unawaited(_boxMenu(i));
+        }
+      },
+      child: SizedBox(
+        height: _barHeight,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_pictureRadius),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                color: _cmhRed,
+                alignment: Alignment.center,
+                child: Text('${i + 1}', style: _barStyle(Colors.white)),
+              ),
+              Expanded(
+                child: Container(
+                  color: Colors.white,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(name, style: _barStyle(_cmhPanel), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (note != null)
+                        Container(
+                          margin: const EdgeInsets.only(left: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: _cmhPanel, borderRadius: BorderRadius.circular(3)),
+                          child: Text(note, style: _barStyle(Colors.white, size: 10)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The bar's lettering: the player's Montserrat, heavy (pubspec.yaml: assets/fonts).
+  TextStyle _barStyle(Color color, {double size = 13}) =>
+      TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w800, fontSize: size, color: color, height: 1.0);
 
   /// The full guide, scaled into the box; only the highlighted box's takes the keys.
   Widget _guide(int i, bool on) {
@@ -639,10 +756,9 @@ class _QuadPageState extends State<QuadPage> {
   }
 
   /// A site in its box (0.9.0): the page laid out at the box's size (it sees a small screen, as a phone's), the
-  /// pointer over it while the box is browsed. The name badge opens the box's menu by touch (a tap on the page is
+  /// pointer over it while the box is browsed. The bar below opens the box's menu by touch (a tap on the page is
   /// the page's own).
   Widget _site(TextTheme text, int i, _Box box, bool on) {
-    final ch = box.channel!;
     final session = box.site!;
     return Stack(
       fit: StackFit.expand,
@@ -655,26 +771,12 @@ class _QuadPageState extends State<QuadPage> {
           onPageBack: () => _say('Back again: the boxes', seconds: 2),
           onHold: () => unawaited(_boxMenu(i)),
         ),
-        if (on)
-          Positioned(
-            left: 10,
-            bottom: 10,
-            child: GestureDetector(
-              onTap: () => unawaited(_boxMenu(i)),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: tvBackground.withAlpha(215), borderRadius: BorderRadius.circular(8)),
-                child: Text(box.browsing ? ch.name : '${ch.name}  -  OK: the pointer', style: text.bodySmall),
-              ),
-            ),
-          ),
       ],
     );
   }
 
   Widget _picture(TextTheme text, int i, _Box box, bool on) {
     final player = box.player;
-    final ch = box.channel!;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -710,21 +812,6 @@ class _QuadPageState extends State<QuadPage> {
             onTap: () => unawaited(_boxMenu(i)),
             onLongPress: () => unawaited(_boxMenu(i)),
             child: const SizedBox.expand(),
-          ),
-        if (on)
-          Positioned(
-            left: 10,
-            bottom: 10,
-            child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: tvBackground.withAlpha(215), borderRadius: BorderRadius.circular(8)),
-                child: Text(
-                  box.copy == null ? ch.name : '${ch.name}  -  ${qualityWord(box.copy!.name)} copy',
-                  style: text.bodySmall,
-                ),
-              ),
-            ),
           ),
       ],
     );

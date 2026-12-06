@@ -1,7 +1,7 @@
 name: nevermore_iptv
 description: "IPTV: live TV on Google TV from an Xtream Codes login or an M3U link."
 publish_to: 'none'
-version: 0.99.10003+45
+version: 0.99.10004+46
 
 environment:
   sdk: ^3.13.1
@@ -32,6 +32,13 @@ flutter:
     - assets/house/
     # the My Teams page and logo (MyTeamsTV's build.py --nevermore), served by lib/core/myteams_server.dart
     - assets/myteams/
+  # the frames' bars on the two screens (lib/ui/quad_page.dart) in the CMHjem player's font; SIL Open Font Licence,
+  # assets/fonts/OFL.txt
+  fonts:
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-ExtraBold.ttf
+          weight: 800
 
 # The Android video player with three small patches (third_party/video_player_android/NEVERMORE.md): a radio stream no
 # longer ends the process, the failure text carries the HTTP status and the reason, and a live stream's unknown duration
