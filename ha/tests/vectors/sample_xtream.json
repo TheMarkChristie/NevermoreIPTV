@@ -1,0 +1,17 @@
+{
+ "categories": [
+  {"category_id": "1", "category_name": "Sport", "parent_id": 0},
+  {"category_id": 2, "category_name": "", "parent_id": 0},
+  {"category_id": "3", "category_name": "News", "parent_id": 0}
+ ],
+ "streams": [
+  {"num": 1, "name": "Sky Sports F1", "stream_type": "live", "stream_id": 101, "stream_icon": "https://logos.example.com/f1.png", "epg_channel_id": "skyf1.uk", "category_id": "1"},
+  {"num": 2, "name": "", "stream_type": "live", "stream_id": "102", "stream_icon": "", "category_id": "1"},
+  {"num": 3, "name": "Radio X", "stream_type": "radio_streams", "stream_id": 103, "category_id": "2"},
+  {"num": 4, "name": "A film", "stream_type": "movie", "stream_id": 104, "category_id": "1"},
+  {"num": 5, "name": "No id", "stream_type": "live", "stream_id": "", "category_id": "1"},
+  {"num": "6", "name": "Lost channel", "stream_type": "created_live", "stream_id": 106, "category_id": "99"},
+  {"num": 7, "name": "Null category", "stream_id": 107, "category_id": null},
+  {"num": "x", "name": "  Padded  ", "stream_type": "live", "stream_id": 108, "category_id": "3"}
+ ]
+}

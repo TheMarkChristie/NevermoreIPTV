@@ -1,0 +1,230 @@
+{
+ "m3u": {
+  "groups": [
+   {
+    "id": "UK",
+    "name": "UK",
+    "order": 0
+   },
+   {
+    "id": "Norge",
+    "name": "Norge",
+    "order": 1
+   },
+   {
+    "id": "Sport",
+    "name": "Sport",
+    "order": 2
+   },
+   {
+    "id": "Danmark",
+    "name": "Danmark",
+    "order": 3
+   },
+   {
+    "id": "Other",
+    "name": "Other",
+    "order": 4
+   }
+  ],
+  "channels": [
+   {
+    "key": "uk/bbc-one",
+    "name": "BBC One Ⓖ",
+    "group": "UK",
+    "order": 0,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "uk/bbc-two",
+    "name": "UK: BBC Two",
+    "group": "UK",
+    "order": 1,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "norge/tv-2-sport-1",
+    "name": "NO: TV 2 Sport 1",
+    "group": "Norge",
+    "order": 2,
+    "number": 7,
+    "radio": false
+   },
+   {
+    "key": "norge/nrk-super",
+    "name": "NRK Super Ⓢ",
+    "group": "Norge",
+    "order": 3,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "sport/sky-sports-main-event~616c3368",
+    "name": "Sky Sports Main Event",
+    "group": "Sport",
+    "order": 4,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "sport/sky-sports-main-event~3792d113",
+    "name": "Sky Sports Main Event",
+    "group": "Sport",
+    "order": 5,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "sport/x~845906d1",
+    "name": "★★★",
+    "group": "Sport",
+    "order": 6,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "danmark/dr-p1-radio",
+    "name": "DR P1, Radio",
+    "group": "Danmark",
+    "order": 9,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "norge/alesund-tv",
+    "name": "Ålesund TV",
+    "group": "Norge",
+    "order": 10,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "other/kanal-o",
+    "name": "Kanal Ø",
+    "group": "Other",
+    "order": 11,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "sport/sky-sports-main-event~616c3368~",
+    "name": "Sky Sports Main Event",
+    "group": "Sport",
+    "order": 12,
+    "number": null,
+    "radio": false
+   },
+   {
+    "key": "sport/spaced-name",
+    "name": "spaced   name",
+    "group": "Sport",
+    "order": 13,
+    "number": null,
+    "radio": false
+   }
+  ],
+  "skipped": 2
+ },
+ "xtream": {
+  "groups": [
+   {
+    "id": "1",
+    "name": "Sport",
+    "order": 0
+   },
+   {
+    "id": "2",
+    "name": "2",
+    "order": 1
+   },
+   {
+    "id": "3",
+    "name": "News",
+    "order": 2
+   },
+   {
+    "id": "_other",
+    "name": "Other",
+    "order": 3
+   }
+  ],
+  "channels": [
+   {
+    "key": "101",
+    "name": "Sky Sports F1",
+    "group": "1",
+    "order": 0,
+    "number": 1,
+    "radio": false
+   },
+   {
+    "key": "102",
+    "name": "102",
+    "group": "1",
+    "order": 1,
+    "number": 2,
+    "radio": false
+   },
+   {
+    "key": "103",
+    "name": "Radio X",
+    "group": "2",
+    "order": 2,
+    "number": 3,
+    "radio": true
+   },
+   {
+    "key": "106",
+    "name": "Lost channel",
+    "group": "_other",
+    "order": 5,
+    "number": 6,
+    "radio": false
+   },
+   {
+    "key": "107",
+    "name": "Null category",
+    "group": "_other",
+    "order": 6,
+    "number": 7,
+    "radio": false
+   },
+   {
+    "key": "108",
+    "name": "Padded",
+    "group": "3",
+    "order": 7,
+    "number": null,
+    "radio": false
+   }
+  ],
+  "skipped": 0
+ },
+ "hashes": {
+  "abc": "1a47e90b",
+  "https://stream.example.com/sport/ssme_1.m3u8": "616c3368",
+  "Ålesund": "8cc921d5",
+  "": "811c9dc5",
+  "emoji 😀 text": "0ede309d"
+ },
+ "tidy": {
+  "UK: BBC Two": "BBC Two",
+  "NO: TV 2 Sport 1": "TV 2 Sport 1",
+  " nrk Ⓢ ": "nrk",
+  "BBC One Ⓖ": "BBC One",
+  "TV2 | Sport": "TV2 | Sport",
+  "FHD: ": "FHD:",
+  "nb-NO: NRK1": "NRK1",
+  "ABCDE: x": "ABCDE: x"
+ },
+ "fold": {
+  "Ålesund TV": "alesund tv",
+  "Kanal Ø": "kanal o",
+  "Łódź ß œ Þ": "lodz ss oe th",
+  "ÉCOLE": "ecole",
+  "日本 tv": " tv",
+  "Ćevapi čaj": "cevapi caj"
+ }
+}

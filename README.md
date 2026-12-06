@@ -50,6 +50,10 @@ In the browser, hold OK for "From your phone": a page on your phone (scan the co
 
 Settings > GitHub keeps the household's picks in a private GitHub repository: Save to GitHub puts this TV's picks file there, Load from GitHub makes this TV a copy of it, and at start the TV loads the file by itself when it changed since this TV last saved or loaded and this TV's own picks did not (when both changed, the card says so and Save or Load decides; a TV that never saved or loaded is only told the file is there). The repository and a fine-grained token for it (that one repository, Contents: read and write) come with the house code or in a picks file; nothing is typed on the TV, and the app itself carries no token.
 
+## The picks page on the house
+
+`ha\custom_components\nevermore_picks` is a Home Assistant integration (IPTV picks) that puts the same picks on a web page, behind an administrator's login on the house's Home Assistant, at `/iptv-picks` on its address. It reads the picks file from the GitHub repository (Load from GitHub), fetches each source's full channel list itself from the provider or the playlist, keyed as the TVs key them, and shows every group and channel: tick a group, set a channel on or off against its group, rename either, move groups, channels and the guide's categories up and down, and find channels by name. Save to GitHub writes the file back (refusing when a TV saved since the page loaded), and every TV takes the change at its next start. The repository, token and file path are typed once into the integration's own set-up and kept in Home Assistant; the page never shows a provider's address or login. The first picks file comes from a TV's Save. `tools\deploy_ha.py --house <house>` puts the integration on a house (its tests: `ha\tests`, Python and jsdom).
+
 ## Install
 
 - **From GitHub:** the APK on the [Releases](https://github.com/TheMarkChristie/NevermoreIPTV/releases) page, copied to

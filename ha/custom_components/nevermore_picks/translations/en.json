@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IPTV picks",
+        "description": "The private GitHub repository the TVs save their picks to, and a fine-grained token for that repository alone (Contents: read and write).",
+        "data": {
+          "repo": "Repository (owner/name)",
+          "token": "Token",
+          "path": "File in the repository"
+        }
+      }
+    },
+    "error": {
+      "invalid_repo": "The repository must be written owner/name.",
+      "refused": "GitHub refused the token.",
+      "not_seen": "The token cannot see that repository.",
+      "unreachable": "GitHub did not answer."
+    },
+    "abort": {
+      "single_instance_allowed": "IPTV picks is already set up."
+    }
+  }
+}

@@ -66,3 +66,7 @@ assets/house/presets.json
 
 # Gradle's cache under the patched plug-in copy
 third_party/**/.gradle/
+
+# The picks page checks (ha/tests): jsdom, and Python caches
+ha/tests/node_modules/
+__pycache__/

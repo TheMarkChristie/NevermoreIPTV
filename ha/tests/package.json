@@ -1,0 +1,6 @@
+{
+  "name": "nevermore-picks-checks",
+  "private": true,
+  "description": "jsdom for page_check.js (no browser)",
+  "dependencies": { "jsdom": "24.1.3" }
+}
