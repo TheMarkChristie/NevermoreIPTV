@@ -646,10 +646,10 @@ class _WatchPageState extends State<WatchPage> {
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
-    // 4, then OK: the four screens
-    if (event is KeyDownEvent && (event.character ?? k.keyLabel.replaceFirst('Numpad ', '')) == '4') {
+    // 2, then OK: the two screens (4 did it for the four, 0.8.0 to 0.99.10002)
+    if (event is KeyDownEvent && (event.character ?? k.keyLabel.replaceFirst('Numpad ', '')) == '2') {
       _quadArmed = DateTime.now();
-      _showNotice('4: now OK for the four screens (or hold OK any time)');
+      _showNotice('2: now OK for the two screens (or hold OK any time)');
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.arrowUp ||

@@ -1,4 +1,7 @@
-/// The four screens (0.8.0). Mark, 6 Nov 2026: "on the 4 screens at once whichever section is highlighted needs to be
+/// The two screens (0.99.10003; Mark, 6 Dec 2026: "The quad box doesn't stream very well so let's just do double
+/// screen" - four streams at once were too much for the real TV): two boxes side by side, each 16:9, the channel
+/// that was on in the first and the guide in the second, everything else as the four screens had it. Their story:
+/// the four screens (0.8.0). Mark, 6 Nov 2026: "on the 4 screens at once whichever section is highlighted needs to be
 /// the audio. When switching the 4 play it also needs to put the channel that was on in one then have the epg in the
 /// other 3, and I need to be able to use and change the epg like normal in each box and because they won't fit
 /// perfectly on the screen it is ok to have a background image under it for formatting with a number 4 and the word
@@ -7,11 +10,12 @@
 /// (copies.dart smallerCopy: SD, else HD, else FHD) and a provider's stream limit keeps a box on the guide; the raven
 /// backdrop (tools/make_backdrop.py) under the grid.
 ///
-/// Keys: 1 to 4 highlight a box (its sound comes on, the others go quiet); without number keys (Mark, 7 Nov 2026: "Not
-/// many remotes have numbers on them") the arrows do: on a picture box they move the highlight, and in a guide box Up
-/// from the bar, Left past All or Right past Settings move it on (the guide's edges). In a guide box the other keys are
-/// the guide's as ever; OK on a channel plays it in that box. On a picture box OK (or a held OK) offers Full screen and
-/// Guide here, Back puts its guide back. Back with all four boxes on the guide leaves, to the channel from before.
+/// Keys: 1 or 2 (1 to 4 before 0.99.10003) highlight a box (its sound comes on, the others go quiet); without number
+/// keys (Mark, 7 Nov 2026: "Not many remotes have numbers on them") the arrows do: on a picture box they move the
+/// highlight, and in a guide box Up from the bar, Left past All or Right past Settings move it on (the guide's edges).
+/// In a guide box the other keys are the guide's as ever; OK on a channel plays it in that box. On a picture box OK (or
+/// a held OK) offers Full screen and Guide here, Back puts its guide back. Back with every box on the guide leaves, to
+/// the channel from before.
 /// By touch (0.8.2): a long press on the picture opens the four screens, a tap on a box picks it, a tap on the picked
 /// picture box (or a long press) opens its menu; an upright screen stacks the four boxes in a column that scrolls.
 /// Also 0.8.2 (Mark: "auto go to lowest bitrate ... always use as much space as we can, you can remove the number 4
@@ -106,7 +110,8 @@ class _Box {
 }
 
 class _QuadPageState extends State<QuadPage> {
-  final _boxes = List.generate(4, (_) => _Box());
+  /// Two since 0.99.10003 (four before).
+  final _boxes = List.generate(2, (_) => _Box());
   int _highlight = 0;
   final _keys = FocusNode(debugLabel: 'quad');
   bool _selectHeld = false;
@@ -133,7 +138,7 @@ class _QuadPageState extends State<QuadPage> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusHighlight();
-      _say('Arrows past the edge of a box move to another  -  OK on a picture: Full screen  -  1 to 4 pick a box');
+      _say('Arrows past the edge of a box move to the other  -  OK on a picture: Full screen  -  1 or 2 pick a box');
     });
   }
 
@@ -170,7 +175,7 @@ class _QuadPageState extends State<QuadPage> {
   }
 
   void _setHighlight(int i) {
-    if (i < 0 || i > 3) return;
+    if (i < 0 || i >= _boxes.length) return;
     if (i != _highlight) _say('Box ${i + 1}', seconds: 2);
     setState(() {
       _highlight = i;
@@ -444,23 +449,26 @@ class _QuadPageState extends State<QuadPage> {
       unawaited(_leave(const QuadLeave()));
       return;
     }
-    _say('Arrows past the edge of a box move on  -  OK on a picture: Full screen  -  Back with four guides leaves');
+    _say('Arrows past the edge of a box move on  -  OK on a picture: Full screen  -  Back with two guides leaves');
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final k = event.logicalKey;
     final digit = event.character ?? k.keyLabel.replaceFirst('Numpad ', '');
-    // 1 to 4: that box, from anywhere (a guide's keys leave the digits alone)
-    if (event is KeyDownEvent && RegExp(r'^[1-4]$').hasMatch(digit)) {
+    // 1 or 2: that box, from anywhere (a guide's keys leave the digits alone)
+    if (event is KeyDownEvent && RegExp(r'^[1-2]$').hasMatch(digit)) {
       _setHighlight(int.parse(digit) - 1);
       return KeyEventResult.handled;
     }
     // arrows reach here from a picture box, or from a guide box's edge (Up from its bar, Left past All, Right past
     // Settings): the highlight moves to the box beside or above / below, round the ring
     if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      // two boxes: any arrow past an edge is the other box
       final next = switch (k) {
-        LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight => _highlight ^ 1,
-        LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowDown => _highlight ^ 2,
+        LogicalKeyboardKey.arrowLeft ||
+        LogicalKeyboardKey.arrowRight ||
+        LogicalKeyboardKey.arrowUp ||
+        LogicalKeyboardKey.arrowDown => _highlight ^ 1,
         _ => -1,
       };
       if (next >= 0) {
@@ -541,39 +549,32 @@ class _QuadPageState extends State<QuadPage> {
   }
 
   /// The TV's two-by-two grid.
-  Widget _grid(TextTheme text, double gap) => Column(
+  /// The TV: the two boxes side by side, each 16:9 at half the width, centred in the height that is left.
+  Widget _grid(TextTheme text, double gap) => Row(
     children: [
       Expanded(
-        child: Row(
-          children: [
-            Expanded(child: _box(text, 0)),
-            SizedBox(width: gap),
-            Expanded(child: _box(text, 1)),
-          ],
+        child: Center(
+          child: AspectRatio(aspectRatio: 16 / 9, child: _box(text, 0)),
         ),
       ),
-      SizedBox(height: gap),
+      SizedBox(width: gap),
       Expanded(
-        child: Row(
-          children: [
-            Expanded(child: _box(text, 2)),
-            SizedBox(width: gap),
-            Expanded(child: _box(text, 3)),
-          ],
+        child: Center(
+          child: AspectRatio(aspectRatio: 16 / 9, child: _box(text, 1)),
         ),
       ),
     ],
   );
 
-  /// An upright phone or tablet: the four boxes in a column that scrolls, a picture box 16:9, a guide box taller.
+  /// An upright phone or tablet: the two boxes in a column that scrolls, a picture box 16:9, a guide box taller.
   Widget _column(TextTheme text, double gap) {
     final size = MediaQuery.sizeOf(context);
     final width = size.width - overscanOf(context).horizontal;
     return ListView(
       children: [
-        for (var i = 0; i < 4; i++) ...[
+        for (var i = 0; i < _boxes.length; i++) ...[
           SizedBox(height: _boxes[i].picture ? width * 9 / 16 : size.height * 0.62, child: _box(text, i)),
-          if (i < 3) SizedBox(height: gap),
+          if (i < _boxes.length - 1) SizedBox(height: gap),
         ],
       ],
     );

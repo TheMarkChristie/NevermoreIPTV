@@ -1,7 +1,7 @@
 name: nevermore_iptv
 description: "IPTV: live TV on Google TV from an Xtream Codes login or an M3U link."
 publish_to: 'none'
-version: 0.99.10002+44
+version: 0.99.10003+45
 
 environment:
   sdk: ^3.13.1
