@@ -2,7 +2,8 @@
 /// username or password - i want to ship it with this"; the house file travels inside the public APK, so the login
 /// cannot sit in it plain). The code is the key: scrypt turns it into one, AES-256-GCM holds the login, and the code
 /// itself is not written down anywhere - a preset is found by the code unlocking it. `tools/make_house_presets.py`
-/// locks; this opens.
+/// locks; this opens. The Web sites' sign-ins (5 Dec 2026) and the GitHub picks library's repository and token
+/// (github_sync.dart, 6 Dec 2026) ride inside with the login.
 ///
 ///     "lock": {"kdf": "scrypt", "n": 16384, "r": 8, "p": 1, "len": 8, "cipher": "aes-256-gcm",
 ///              "salt": "<base64>", "nonce": "<base64>", "data": "<base64, text and tag>"}
@@ -17,6 +18,7 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
+import 'github_sync.dart';
 import 'site_logins.dart';
 
 class PresetLock {
@@ -67,7 +69,7 @@ class PresetLock {
 }
 
 class PresetLogin {
-  const PresetLogin(this.username, this.password, {this.sites = const {}});
+  const PresetLogin(this.username, this.password, {this.sites = const {}, this.github});
 
   final String username;
   final String password;
@@ -75,6 +77,10 @@ class PresetLogin {
   /// The Web sites' own sign-ins, by host (site_logins.dart siteHost), when the house file carries them (5 Dec
   /// 2026): kept on the TV with the code, and filled into the sites' forms by the browser.
   final Map<String, SiteLogin> sites;
+
+  /// The picks library on GitHub (github_sync.dart: the repository and its token), when the house file carries it
+  /// (6 Dec 2026): kept on the TV with the code.
+  final GitHubSetup? github;
 }
 
 /// Opens the lock with [code] in another isolate (scrypt takes a second or more on a TV); null when the code is not
@@ -99,7 +105,12 @@ PresetLogin? unlockPresetSync(PresetLock lock, String code) {
         }
       }
     }
-    return PresetLogin(j['username'] as String, j['password'] as String, sites: sites);
+    return PresetLogin(
+      j['username'] as String,
+      j['password'] as String,
+      sites: sites,
+      github: GitHubSetup.fromJson(j['github']),
+    );
   } catch (_) {
     return null;
   }
@@ -121,6 +132,7 @@ PresetLock lockPreset(
         'sites': {
           for (final e in login.sites.entries) e.key: {'user': e.value.user, 'password': e.value.password},
         },
+      if (login.github != null) 'github': login.github!.toJson(),
     }),
   );
   final draft = PresetLock(n: n, r: 8, p: 1, length: code.length, salt: salt, nonce: nonce, data: Uint8List(0));

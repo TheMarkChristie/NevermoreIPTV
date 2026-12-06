@@ -46,6 +46,10 @@ While watching, hold OK (or press 4 then OK, or pick Four screens on the guide's
 
 In the browser, hold OK for "From your phone": a page on your phone (scan the code) types into the TV's page or fills a site's sign-in form, which the TV keeps and fills in again next time. Settings > Phone serves this TV's picks as a file to download, and takes a picks file to make the TV a copy of another; `tools\install.ps1 -Backup <file>` and `-Restore <file>` do the same from a PC.
 
+## Sync with GitHub
+
+Settings > GitHub keeps the household's picks in a private GitHub repository: Save to GitHub puts this TV's picks file there, Load from GitHub makes this TV a copy of it, and at start the TV loads the file by itself when it changed since this TV last saved or loaded and this TV's own picks did not (when both changed, the card says so and Save or Load decides; a TV that never saved or loaded is only told the file is there). The repository and a fine-grained token for it (that one repository, Contents: read and write) come with the house code or in a picks file; nothing is typed on the TV, and the app itself carries no token.
+
 ## Install
 
 - **From GitHub:** the APK on the [Releases](https://github.com/TheMarkChristie/NevermoreIPTV/releases) page, copied to

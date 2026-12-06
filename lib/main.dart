@@ -167,6 +167,18 @@ class _StartPageState extends State<StartPage> {
       );
     } else {
       openTv(notice: notice);
+      // the picks library on GitHub: loaded when only it changed, said otherwise (not on an install run, whose
+      // preset code is still signing in)
+      if (setup?['preset'] == null) {
+        unawaited(
+          library.checkGitHub().then((line) {
+            if (line != null) {
+              setupNotices.value = null;
+              setupNotices.value = line;
+            }
+          }),
+        );
+      }
       // once a day: a newer release on GitHub is announced here, and Settings > Update fetches it
       unawaited(
         updater.checkIfDue().then((_) {

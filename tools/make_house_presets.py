@@ -22,6 +22,10 @@ The list (kept out of the repository) holds:
     - GROUP -> Name: all        connection alone, its channels ticked on the TV (Mark, 6 Dec 2026)
     ## Web
     - Name: https://...         a site for the guide's Web category
+    ## GitHub                   the picks library (0.99.10007, lib/core/github_sync.dart): a private repository
+    - Repo: owner/name          the TVs save their picks file to and load it from, and a fine-grained token for
+    - Token: <token>            that one repository (Contents: read and write), locked with the code; with no
+    - Path: nevermore-picks.json  token the section is left out of the build, and said
 
 The .env gives the Xtream server (IPTV_XTREAM_URL) written into the preset. With --check it also gives the login to
 read the provider's groups and channels (list calls only, no stream) and shows what each line ticks. The login is never
@@ -51,11 +55,13 @@ def read_env(path):
 def read_list(path):
     """(code, source name, guides, groups, sites, (My Teams config path, My Teams address), Web guide, logins, more
     providers) from the list. Logins: the "## Logins" lines `- <Web site name>: <user> / <password>`, locked with
-    the code. More providers: the `## Channels: Name` sections, {name: {"env", "guides", "groups"}}."""
+    the code. More providers: the `## Channels: Name` sections, {name: {"env", "guides", "groups"}}. GitHub: the
+    `## GitHub` lines as {"repo", "token", "path"} (lower-case keys, whatever was given)."""
     code = source = myteams = myteams_url = web_guide = None
     guides = []
     groups, sites, logins = [], [], []
     extras = {}
+    github = {}
     current = None  # the `## Channels: Name` provider whose section is being read
     section = None
     for raw in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
@@ -114,9 +120,13 @@ def read_list(path):
                 logins.append({"name": name.strip(), "user": user.strip(), "password": password.strip()})
             else:
                 sys.exit(f"a login line needs `- Site name: user / password`: {line}")
+        elif section == "github":
+            # - Repo: owner/name, - Token: ..., - Path: the file in the repository (nevermore-picks.json when absent)
+            key, _, value = line[2:].partition(":")
+            github[key.strip().lower()] = value.strip()
     if not code or not source:
         sys.exit("the list needs a Code: and a Source: line")
-    return code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins, extras
+    return code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins, extras, github
 
 
 def provider_call(base, user, password, action):
@@ -170,10 +180,11 @@ def site_host(url):
     return host[4:] if host.startswith("www.") else host
 
 
-def lock_login(code, username, password, sites=None):
+def lock_login(code, username, password, sites=None, github=None):
     """The login locked with the code: scrypt for the key, AES-256-GCM for the text (lib/core/preset_lock.dart opens
     it). The code itself is not written down: the TV finds the preset by the code opening it. [sites]: the Web
-    sites' own sign-ins by host ({host: {"user", "password"}}), locked with it (5 Dec 2026)."""
+    sites' own sign-ins by host ({host: {"user", "password"}}), locked with it (5 Dec 2026). [github]: the picks
+    library's {"repo", "token", "path"}, locked with it too (6 Dec 2026)."""
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     salt, nonce = os.urandom(16), os.urandom(12)
@@ -181,6 +192,8 @@ def lock_login(code, username, password, sites=None):
     inside = {"username": username, "password": password}
     if sites:
         inside["sites"] = sites
+    if github:
+        inside["github"] = github
     data = AESGCM(key).encrypt(nonce, json.dumps(inside).encode(), None)
     b64 = lambda b: base64.b64encode(b).decode()
     return {"kdf": "scrypt", "n": SCRYPT_N, "r": 8, "p": 1, "len": len(code), "cipher": "aes-256-gcm",
@@ -195,7 +208,7 @@ def main():
     args.add_argument("--check", action="store_true")
     args.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "assets/house/presets.json"))
     a = args.parse_args()
-    code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins, extras = read_list(a.list)
+    code, source, guides, groups, sites, (myteams, myteams_url), web_guide, logins, extras, github = read_list(a.list)
     env = read_env(a.env)
     # no plain code in the file: the login is locked with it (Mark, 27 Oct 2026: "i want to ship it with this")
     preset = {"name": source, "server": env["IPTV_XTREAM_URL"], "groups": groups}
@@ -209,7 +222,18 @@ def main():
         if site is None:
             sys.exit(f"the login for {login['name']!r} names no site of the Web section")
         site_logins[site_host(site["url"])] = {"user": login["user"], "password": login["password"]}
-    preset["lock"] = lock_login(code, env["IPTV_XTREAM_USERNAME"], env["IPTV_XTREAM_PASSWORD"], site_logins)
+    # the picks library on GitHub rides in the lock too (Mark, 6 Dec 2026: "a sync channels to and from GitHub
+    # option"); a repository without a token is left out, with a word
+    picks_library = None
+    if github.get("repo"):
+        if github.get("token"):
+            picks_library = {"repo": github["repo"], "token": github["token"]}
+            if github.get("path"):
+                picks_library["path"] = github["path"]
+        else:
+            print(f"GitHub: {github['repo']} has no Token: line yet, so the picks library is left out of this build")
+    preset["lock"] = lock_login(code, env["IPTV_XTREAM_USERNAME"], env["IPTV_XTREAM_PASSWORD"], site_logins,
+                                picks_library)
     presets = [preset]
     # the other providers (0.99.10005): a preset each, its login from its own .env, locked with the same code; the
     # app applies every preset the code opens
@@ -240,6 +264,7 @@ def main():
     teams = len(house.get("myteams", {}).get("config", {}).get("teams", []))
     print(f"wrote {out}: {len(groups)} groups, {len(sites)} sites" + (", their guide" if web_guide else "")
           + (f", {len(site_logins)} site sign-ins in the lock" if site_logins else "")
+          + (f", GitHub {picks_library['repo']} in the lock" if picks_library else "")
           + (f", My Teams ({teams} teams)" if myteams else "")
           + (f", {len(extras)} more provider(s): {', '.join(extras)}" if extras else ""))
     if a.check:

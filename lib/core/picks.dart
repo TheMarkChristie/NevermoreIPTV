@@ -4,7 +4,11 @@
 ///
 ///     {"nevermore_picks": 1, "exported": "2026-11-06T22:10:00Z", "app": "0.7.12",
 ///      "sources": [...], "selections": {"<source id>": {...}}, "group_order": [...], "epg": ["UK"],
-///      "fill": false, "pages": {"<site>": "<page>"}, "radio": ["<uid>"]}
+///      "fill": false, "pages": {"<site>": "<page>"}, "radio": ["<uid>"],
+///      "github": {"repo": "owner/name", "token": "...", "path": "nevermore-picks.json"}}
+///
+/// The github entry (0.99.10007, github_sync.dart) is the picks library's repository and token, so a file from one
+/// TV sets the next one up for it; the same file is what the library holds.
 library;
 
 const picksFormat = 1;

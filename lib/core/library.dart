@@ -4,13 +4,17 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:pointycastle/digests/sha256.dart';
 
 import 'defaults.dart';
+import 'github_store.dart';
+import 'github_sync.dart';
 import 'guide.dart';
 import 'model.dart';
 import 'picks.dart';
@@ -133,6 +137,19 @@ class Library extends ChangeNotifier {
   /// epgshare01 country files ticked in Settings > Guide.
   Set<String> epg = {...defaultEpgCountries};
   List<GuideFile> guideFiles = [];
+
+  // the picks library on GitHub (github_sync.dart)
+  /// The repository and token, from the house code or a picks file; null until then.
+  GitHubSetup? github;
+  final GitHubStore _githubStore = GitHubStore();
+
+  /// The file's sha and this TV's picks fingerprint at the last save or load, and when; null before any.
+  String? githubSha;
+  String? githubHash;
+  DateTime? githubAt;
+
+  /// The card's line about the last check, save or load.
+  String? githubNote;
 
   /// The guide's Web category's sites (set by the watch page) and the guide the house file names for them, read like
   /// any other guide file after the rest (21 Nov 2026).
@@ -265,6 +282,13 @@ class Library extends ChangeNotifier {
     final settings = await _readJson('settings.json');
     if (settings is Map && settings['epg'] is List) epg = {for (final c in settings['epg'] as List) '$c'};
     _freeTvAdded = settings is Map && settings['free_tv_added'] == true;
+    github = await _githubStore.load();
+    if (settings is Map) {
+      githubSha = settings['github_sha'] as String?;
+      githubHash = settings['github_hash'] as String?;
+      final at = int.tryParse('${settings['github_at']}');
+      githubAt = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
+    }
     await _loadGuideCache();
     // every install starts with the free channels (Mark, 19 Oct 2026); once added, a removal is respected
     if (needsFreeTv(addedBefore: _freeTvAdded, sourceUrls: [for (final s in sources) s.url])) {
@@ -498,7 +522,8 @@ class Library extends ChangeNotifier {
 
   /// Everything this TV was set up with, for a picks file (picks.dart; Mark, 6 Nov 2026: "export and restore the
   /// picks"): the sources with their logins (his choice), each source's picks, the category order, the guide files
-  /// ticked, Fit / Fill, the sites' last pages and the radio marks. Not the lists, the guide caches or the house file.
+  /// ticked, Fit / Fill, the sites' last pages, the radio marks and the GitHub picks library's setup (its token too:
+  /// the file is the household's). Not the lists, the guide caches or the house file.
   Map<String, Object?> exportPicks() => {
     'nevermore_picks': picksFormat,
     'exported': DateTime.now().toUtc().toIso8601String(),
@@ -509,6 +534,7 @@ class Library extends ChangeNotifier {
     'fill': pictureFill,
     'pages': sitePages,
     'radio': radio.toList(),
+    if (github != null) 'github': github!.toJson(),
   };
 
   /// This TV made a copy of [data] (another TV's exportPicks, checked with picksProblem first): its sources replaced
@@ -542,6 +568,9 @@ class Library extends ChangeNotifier {
     };
     radio = {for (final uid in (data['radio'] as List? ?? const [])) '$uid'};
     await _saveDevice();
+    // the GitHub picks library the file names, when it names one (a file from a TV without it changes nothing)
+    final gh = GitHubSetup.fromJson(data['github']);
+    if (gh != null) await setGitHub(gh);
     notifyListeners();
     scheduleGuideRebuild();
     unawaited(refreshGuide());
@@ -984,7 +1013,121 @@ class Library extends ChangeNotifier {
 
   bool _freeTvAdded = false;
 
-  Future<void> _saveSettings() => _writeJson('settings.json', {'epg': epg.toList(), 'free_tv_added': _freeTvAdded});
+  Future<void> _saveSettings() => _writeJson('settings.json', {
+    'epg': epg.toList(),
+    'free_tv_added': _freeTvAdded,
+    'github_sha': ?githubSha,
+    'github_hash': ?githubHash,
+    'github_at': ?githubAt?.millisecondsSinceEpoch,
+  });
+
+  // ---- the picks library on GitHub (github_sync.dart) -------------------------------------------------------------
+
+  /// The repository and token this TV uses; a different repository or file forgets the last save or load.
+  Future<void> setGitHub(GitHubSetup? setup) async {
+    final before = github;
+    github = setup;
+    await _githubStore.save(setup);
+    if (setup == null || before == null || !before.sameFile(setup)) {
+      githubSha = githubHash = null;
+      githubAt = null;
+      githubNote = null;
+    }
+    notifyListeners();
+    await _saveSettings();
+  }
+
+  /// This TV's picks as the file GitHub gets: the picks file, laid out.
+  String picksText() => const JsonEncoder.withIndent(' ').convert(exportPicks());
+
+  /// This TV's picks as a fingerprint: the picks file without its export time and the sites' last pages, which change
+  /// without the picks changing.
+  String picksHash() {
+    final m = exportPicks()
+      ..remove('exported')
+      ..remove('pages');
+    final digest = SHA256Digest().process(Uint8List.fromList(utf8.encode(jsonEncode(m))));
+    return [for (final b in digest) b.toRadixString(16).padLeft(2, '0')].join();
+  }
+
+  GitHubClient _githubClient(GitHubSetup setup) => GitHubClient(setup, client: _http, userAgent: 'NevermoreIPTV');
+
+  /// Settings > GitHub > Save: this TV's picks become the file, over the one there. The line for the screen.
+  Future<String> saveToGitHub() async {
+    final setup = github;
+    if (setup == null) throw GitHubError('No GitHub repository is set up on this TV');
+    final client = _githubClient(setup);
+    final current = await client.fetch();
+    githubSha = await client.put(picksText(), sha: current?.sha, message: 'Picks saved from the TV');
+    githubHash = picksHash();
+    githubAt = DateTime.now();
+    githubNote = syncLine(SyncState.same);
+    notifyListeners();
+    await _saveSettings();
+    return 'Saved to ${setup.label}.';
+  }
+
+  /// Settings > GitHub > Load: the file replaces this TV's sources and picks. The line for the screen.
+  Future<String> loadFromGitHub() async {
+    final setup = github;
+    if (setup == null) throw GitHubError('No GitHub repository is set up on this TV');
+    final file = await _githubClient(setup).fetch();
+    if (file == null) {
+      throw GitHubError('${setup.label} is not there yet: Save to GitHub on the TV whose picks are right');
+    }
+    return _takeGitHubFile(file);
+  }
+
+  Future<String> _takeGitHubFile(GitHubFile file) async {
+    Object? data;
+    try {
+      data = jsonDecode(file.text);
+    } on FormatException {
+      throw GitHubError('The file on GitHub is not JSON');
+    }
+    final problem = picksProblem(data);
+    if (problem != null) throw GitHubError('The file on GitHub is not a picks file: $problem');
+    final line = await restorePicks(Map<String, Object?>.from(data as Map));
+    githubSha = file.sha;
+    githubHash = picksHash();
+    githubAt = DateTime.now();
+    githubNote = syncLine(SyncState.same);
+    notifyListeners();
+    await _saveSettings();
+    return line;
+  }
+
+  /// At start: the file on GitHub against this TV (syncState). Loads it when only GitHub changed; returns the line
+  /// for the notice, or null when there is nothing to say. Never throws: a failure goes on the card.
+  Future<String?> checkGitHub() async {
+    final setup = github;
+    if (setup == null) return null;
+    try {
+      final file = await _githubClient(setup).fetch();
+      final state = syncState(remoteSha: file?.sha, lastSha: githubSha, lastHash: githubHash, localHash: picksHash());
+      githubNote = syncLine(state);
+      switch (state) {
+        case SyncState.remoteChanged:
+          final line = await _takeGitHubFile(file!);
+          return 'Picks loaded from GitHub: $line';
+        case SyncState.neverSynced:
+          return 'GitHub has picks this TV has not loaded: Settings > GitHub';
+        case SyncState.bothChanged:
+          return 'GitHub has other picks and this TV has its own changes: Settings > GitHub';
+        case SyncState.noFile:
+        case SyncState.same:
+        case SyncState.localChanged:
+          return null;
+      }
+    } on GitHubError catch (err) {
+      githubNote = err.message;
+    } catch (err) {
+      githubNote = 'GitHub could not be reached: $err';
+    } finally {
+      notifyListeners();
+    }
+    return null;
+  }
 
   bool get hasFreeTv => sources.any((s) => s.url.trim() == freeTvUrl);
 

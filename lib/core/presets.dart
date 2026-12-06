@@ -14,7 +14,8 @@
 ///
 /// A preset may carry its login, locked with the code (preset_lock.dart): then "code" is not in the file, "lock" is,
 /// and the preset is found by the code opening it; the source is added from the login when the TV lacks it. Without a
-/// login the source must be on the TV, or is asked for with the server filled in.
+/// login the source must be on the TV, or is asked for with the server filled in. The lock may also hold the Web
+/// sites' sign-ins and the GitHub picks library (github_sync.dart), kept on the TV with the login.
 ///
 /// Several presets may share one code (0.99.10005: a second provider for the Norwegian channels): the code applies
 /// every one of them, each on its own source. A preset without groups is a connection only: its source is added
@@ -288,6 +289,7 @@ Future<String> applyPresetCode(Library lib, String code) async {
 /// One opened preset applied: its source added from the login when the TV lacks it, its list waited for, its ticks.
 Future<String> _applyOpened(Library lib, Preset p, PresetLogin? login) async {
   if (login != null && login.sites.isNotEmpty) await siteLogins.rememberHosts(login.sites);
+  if (login?.github != null) await lib.setGitHub(login!.github);
   var source = presetSource(p, lib.sources);
   if (source == null) {
     if (login == null) return 'preset ${p.name}: its login is not on this TV';

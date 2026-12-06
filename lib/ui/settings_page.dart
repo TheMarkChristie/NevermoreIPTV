@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/github_sync.dart';
 import '../core/guide.dart';
 import '../core/library.dart';
 import '../core/preset_lock.dart';
@@ -150,6 +151,10 @@ class _SettingsPageState extends State<SettingsPage> {
     // the Web sites' sign-ins that came with the code are kept first, whatever the provider says next
     if (login != null && login.sites.isNotEmpty) {
       await siteLogins.rememberHosts(login.sites);
+      if (!mounted) return;
+    }
+    if (login?.github != null) {
+      await library.setGitHub(login!.github);
       if (!mounted) return;
     }
     var source = presetSource(p, library.sources);
@@ -356,6 +361,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       const _PictureCard(),
                       const SizedBox(height: 12),
                       const _PhoneCard(),
+                      const SizedBox(height: 12),
+                      const _GitHubCard(),
                       const SizedBox(height: 12),
                       const VpnCard(),
                       const SizedBox(height: 12),
@@ -671,6 +678,110 @@ class _PhoneCard extends StatelessWidget {
             label: 'Your picks on a phone',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PhonePage())),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Settings > GitHub: this TV's picks saved to the household's private repository, or loaded from it (Mark, 6 Dec
+/// 2026: "add in a sync channels to and from GitHub option"). The repository and token come with the house code or a
+/// picks file (github_sync.dart); without them the card says so.
+class _GitHubCard extends StatefulWidget {
+  const _GitHubCard();
+
+  @override
+  State<_GitHubCard> createState() => _GitHubCardState();
+}
+
+class _GitHubCardState extends State<_GitHubCard> {
+  bool _busy = false;
+
+  /// Runs [job] with the buttons held, then tells its line, or why not.
+  Future<void> _run(String title, Future<String> Function() job) async {
+    setState(() => _busy = true);
+    String body;
+    try {
+      body = await job();
+    } on GitHubError catch (err) {
+      body = err.message;
+    } catch (err) {
+      body = 'GitHub could not be reached: $err';
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: tvSurface,
+        title: Text(title),
+        content: Text(body),
+        actions: [TvButton(label: 'OK', autofocus: true, onPressed: () => Navigator.of(context).pop())],
+      ),
+    );
+  }
+
+  Future<void> _load() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: tvSurface,
+        title: const Text('Take the picks on GitHub?'),
+        content: const Text('They replace this TV\'s sources and picks; the lists are read again.'),
+        actions: [
+          TvButton(label: 'Cancel', autofocus: true, onPressed: () => Navigator.of(context).pop(false)),
+          TvButton(label: 'Load', onPressed: () => Navigator.of(context).pop(true)),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _run('Load from GitHub', library.loadFromGitHub);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: library, builder: (context, _) => _card(context));
+
+  Widget _card(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final setup = library.github;
+    final at = library.githubAt;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: tvSurface, borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('GitHub', style: text.titleMedium),
+          const SizedBox(height: 4),
+          if (setup == null)
+            Text(
+              'Your picks shared between TVs through a private GitHub repository. The house code sets it up (its '
+              'GitHub section), or a picks file from a TV that has it.',
+              style: text.bodyMedium?.copyWith(color: tvMuted),
+            )
+          else ...[
+            Text(
+              '${setup.label}  -  '
+              '${at == null ? 'not saved or loaded yet' : 'last saved or loaded ${formatDate(at)} ${formatTime(at)}'}',
+              style: text.bodyMedium?.copyWith(color: tvMuted),
+            ),
+            if (library.githubNote != null) ...[
+              const SizedBox(height: 4),
+              Text(library.githubNote!, style: text.bodyMedium?.copyWith(color: tvMuted)),
+            ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                TvButton(
+                  label: _busy ? 'Working...' : 'Save to GitHub',
+                  onPressed: _busy ? null : () => _run('Save to GitHub', library.saveToGitHub),
+                ),
+                TvButton(label: 'Load from GitHub', onPressed: _busy ? null : _load),
+              ],
+            ),
+          ],
         ],
       ),
     );
