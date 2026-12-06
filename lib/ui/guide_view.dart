@@ -539,7 +539,7 @@ class _GuideViewState extends State<GuideView> {
   Widget _detailsPanel(TextTheme text, {int descLines = 3}) {
     if (_onBar) {
       final hint = _barIndex == _quadIndex
-          ? 'OK: the two screens - this channel in one, the guide in the other.'
+          ? 'OK: the four screens - this channel in one, the guide in three.'
           : _barIndex == _searchIndex
           ? 'OK: search the guide for a show.'
           : _barIndex == _vpnIndex
@@ -615,7 +615,7 @@ class _GuideViewState extends State<GuideView> {
     final names = [
       'All',
       for (final c in widget.categories) c.name,
-      if (widget.onQuad != null) 'Two screens',
+      if (widget.onQuad != null) 'Four screens',
       'Search',
       vpn.label,
       'Settings',

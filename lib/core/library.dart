@@ -56,8 +56,8 @@ class Category {
 int nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 /// Raised whenever matching changes, so a guide cached by the old rules is read again (2: epgshare01's "(NO,NO)" and
-/// "[CODE]" names, 0.5.0).
-const guideMatcherVersion = 4;
+/// "[CODE]" names, 0.5.0; 5: its "(NO,nb-NO)" names, 0.99.10006).
+const guideMatcherVersion = 5;
 
 class StreamAddress {
   const StreamAddress(this.url, {required this.hls, required this.headers});

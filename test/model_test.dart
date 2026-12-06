@@ -201,6 +201,10 @@ void main() {
     // epgshare01's Norway and Sweden files name channels their own way
     expect(normName('NRK1 Norway (NO,NO)'), normName('NRK1'));
     expect(normName('NRK Super Norway (NO,NO)'), 'nrksuper');
+    // the Norway file's names since 6 Dec 2026: a language tag with a region
+    expect(normName('TV 2 Direkte Norway (NO,nb-NO)'), 'tv2direkte');
+    expect(normName('TV 2 Sport Premium Norway (NO,nb-NO)'), normName('NO: TV 2 SPORT PREMIUM ᴿᴬᵂ ⁵⁰ᶠᵖˢ'));
+    expect(normName('NRK1 Norway (NO,nb-NO,en-GB)'), 'nrk1');
     expect(normName('BBC 1 (GB,EN)'), 'bbc1');
     expect(normName("6'eren Denmark (DK,DA)"), '6eren');
     expect(normName('[DR1DK] DR1'), 'dr1');

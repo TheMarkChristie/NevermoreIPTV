@@ -629,9 +629,11 @@ String? guideCountry(String label) {
 
 // epgshare01's own naming (checked 19 Oct 2026): the Norway file says "NRK1 Norway (NO,NO)", the Sweden file
 // "[DR1DK] DR1"; the UK file uses plain names. A country is only taken off before such a "(XX,YY)" ending, and the UK's
-// nations are not countries here, so "BBC One Scotland (GB,EN)" keeps its Scotland.
+// nations are not countries here, so "BBC One Scotland (GB,EN)" keeps its Scotland. The language may carry a region
+// since 6 Dec 2026: the Norway file says "TV 2 Direkte Norway (NO,nb-NO)" now, and no name matched until that ending
+// was taken too.
 final _bracketCode = RegExp(r'^\s*\[[^\]]*\]\s*');
-final _epgEnding = RegExp(r'\s*\(\s*[A-Z]{2}\s*(?:,\s*[A-Z]{2,3}\s*)*\)\s*$');
+final _epgEnding = RegExp(r'\s*\(\s*[A-Z]{2}\s*(?:,\s*[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?\s*)*\)\s*$');
 final _countryWord = RegExp(
   r'\s+(?:norway|sweden|denmark|finland|iceland|ireland|germany|austria|switzerland|netherlands|belgium|france|'
   r'spain|italy|poland|portugal|united kingdom|great britain|uk|usa|united states|canada|australia)\s*$',

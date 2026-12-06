@@ -3,8 +3,10 @@
 /// Sources, first match wins: each login's own guide (`xmltv.php`), the guide address given with an M3U link, the
 /// guides a playlist names in its header (when it names five or fewer and none is an all-countries file), then the
 /// epgshare01 country files ticked in Settings. A file is fetched when it is missing or over 20 hours old, kept as it
-/// came (gzip stays gzip), and refused over 60 MB. Reading it - matching guide channels to this TV's channels and
-/// keeping their programmes from three hours ago to 36 hours ahead - runs in another isolate.
+/// came (gzip stays gzip), and refused over 100 MB (a panel's own guide was 69 MB of plain XML on 6 Dec 2026: it
+/// ignores Accept-Encoding, and the old 60 MB limit threw it away). Reading it - matching guide channels to this TV's
+/// channels and keeping their programmes from three hours ago to 36 hours ahead - runs in another isolate, as a
+/// stream, so the size of the file costs disk and the download, never memory.
 library;
 
 import 'dart:async';
@@ -15,7 +17,7 @@ import 'model.dart';
 import 'xmltv.dart';
 
 const guideMaxAge = Duration(hours: 20);
-const guideMaxBytes = 60 * 1024 * 1024;
+const guideMaxBytes = 100 * 1024 * 1024;
 const guideMaxHeaderUrls = 5;
 const guidePastHours = 3;
 const guideAheadHours = 36;

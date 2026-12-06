@@ -30,6 +30,25 @@ void main() {
     expect(qualityWord('X'), '');
   });
 
+  test('a provider\'s superscript marks are quality words too, and RAW and ULTRA rank with HEVC and 4K', () {
+    expect(foldMarks('NO: NRK1 ᴴᴰ'), 'NO: NRK1 hd');
+    expect(foldMarks('###### TV2 PLAY ᴿᴬᵂ ⁵⁰ᶠᵖˢ ######'), '###### TV2 PLAY raw 50fps ######');
+    expect(foldMarks('plain'), 'plain');
+    expect(qualityRank('NO: NRK1 ᴴᴰ'), 3);
+    expect(qualityRank('CH: BLUE SPORT 11 ʜᴅ'), 3);
+    expect(qualityRank('NO: TV 2 DIREKTE ᴿᴬᵂ ⁵⁰ᶠᵖˢ'), 1);
+    expect(qualityRank('TNT SPORT ᴴᴰ ʰᵉᵛᶜ'), 1);
+    expect(qualityRank('NO: V SPORT ᵁᴸᵀᴿᴬ ᵁᴴᴰ'), 0);
+    expect(qualityRank('SG: HUB PREMIER 2 ³⁸⁴⁰ᴾ'), 0);
+    expect(qualityWord('NO: NRK1 ᴴᴰ'), 'HD');
+    expect(qualityWord('NO: NRK1 ᴿᴬᵂ'), 'RAW');
+    // the four screens take the HD copy of a RAW channel: the marks are dropped from the matching key as ever
+    final nordic = Catalog(channels: [ch('r', 'NO: NRK1 ᴿᴬᵂ'), ch('h', 'NO: NRK1 ᴴᴰ'), ch('u', 'NO: NRK1 ᵁᴸᵀᴿᴬ ᴿᴬᵂ')]);
+    expect([for (final c in copiesOf(nordic, nordic.channels[0])) c.key], ['u', 'h']);
+    expect(smallerCopy(nordic, nordic.channels[0]).key, 'h');
+    expect(smallerCopy(nordic, nordic.channels[2]).key, 'h');
+  });
+
   test('copies are the same channel under other quality words, best first, any group or prefix', () {
     final copies = copiesOf(catalog, catalog.channels[0]);
     expect([for (final c in copies) c.key], ['2', '3', '6', '4']);
