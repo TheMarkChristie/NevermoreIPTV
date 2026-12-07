@@ -24,12 +24,14 @@ const guideAheadHours = 36;
 
 /// epgshare01's free files offered in Settings > Guide: the code kept in settings.json -> (file, name). US2 is the
 /// national US channels (NHL, NFL and NBA networks among them) and US_SPORTS1 the leagues' team channels; US1 and CA1
-/// do not exist (checked 24 Oct 2026). Never ALL_SOURCES1 (201 MB) or US_LOCALS1 (56 MB).
+/// do not exist (checked 24 Oct 2026). FI1 is Finland (1 MB, added 7 Dec 2026 for the Nordic picks). Never ALL_SOURCES1
+/// (201 MB) or US_LOCALS1 (56 MB). The picks page on the house keeps the same codes in the same order (server.py).
 const epgFiles = {
   'UK': ('UK1', 'UK'),
   'NO': ('NO1', 'Norway'),
   'SE': ('SE1', 'Sweden'),
   'DK': ('DK1', 'Denmark'),
+  'FI': ('FI1', 'Finland'),
   'IE': ('IE1', 'Ireland'),
   'US': ('US2', 'USA'),
   'US_SPORTS': ('US_SPORTS1', 'US teams'),

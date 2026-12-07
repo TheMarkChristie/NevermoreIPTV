@@ -5,7 +5,7 @@ call:
     nevermore_picks/get   {reload?}                      the setup, the file (sha, when), the picks without their
                                                          logins, and what is known of each source's list
     nevermore_picks/list  {source, refresh?}             a source's catalogue (groups and channels with their keys)
-    nevermore_picks/save  {selections, group_order, sha} the picks written to GitHub as a commit over [sha]
+    nevermore_picks/save  {selections, group_order, sha, epg?} the picks written to GitHub as a commit over [sha]
     nevermore_picks/load                                 the file read again (edits on the page thrown away)
 
 The page edits the selections and the guide's category order only; the sources with their logins, the GitHub setup
@@ -37,6 +37,17 @@ HERE = Path(__file__).parent
 PANEL = "iptv-picks"
 SCRIPT_URL = "/nevermore-picks/picks.js"
 SAVE_MESSAGE = "Picks saved from the picks page"
+# epgshare01's free country files the TVs offer in Settings > Guide, as the app's catalogue has them (lib/core/guide.dart:
+# the same codes in the same order). The page ticks them; the file's "epg" list carries them to every TV.
+GUIDE_FILES = (("UK", "UK"), ("NO", "Norway"), ("SE", "Sweden"), ("DK", "Denmark"), ("FI", "Finland"), ("IE", "Ireland"),
+               ("US", "USA"), ("US_SPORTS", "US teams"), ("CA", "Canada"))
+GUIDE_CODES = tuple(code for code, _ in GUIDE_FILES)
+
+
+def clean_epg(value) -> list:
+    """The guide files a list names: known codes only, in the catalogue's order."""
+    given = {str(x) for x in value} if isinstance(value, list) else set()
+    return [code for code in GUIDE_CODES if code in given]
 
 
 def _iso(epoch: float | None) -> str | None:
@@ -86,20 +97,23 @@ def public_picks(document: dict) -> dict:
                      "name": str(s.get("name") or "")} for s in sources],
         "selections": {str(s.get("id", "")): clean_selection(selections.get(str(s.get("id", "")))) for s in sources},
         "group_order": [str(x) for x in (document.get("group_order") if isinstance(document.get("group_order"), list) else [])],
+        "epg": clean_epg(document.get("epg")),
         "exported": document.get("exported"),
         "app": document.get("app"),
     }
 
 
-def merge_for_save(document: dict, selections, group_order) -> dict:
-    """The file to write: the held document with the page's selections (for the sources the file has) and category
-    order; everything else as it was."""
+def merge_for_save(document: dict, selections, group_order, epg=None) -> dict:
+    """The file to write: the held document with the page's selections (for the sources the file has), category order
+    and, when given, guide files; everything else as it was."""
     doc = json.loads(json.dumps(document))  # a copy, deep
     ids = [str(s.get("id", "")) for s in doc.get("sources", []) if isinstance(s, dict)]
     given = selections if isinstance(selections, dict) else {}
     old = doc.get("selections") if isinstance(doc.get("selections"), dict) else {}
     doc["selections"] = {sid: clean_selection(given[sid] if sid in given else old.get(sid)) for sid in ids}
     doc["group_order"] = [str(x) for x in (group_order if isinstance(group_order, list) else [])]
+    if isinstance(epg, list):
+        doc["epg"] = clean_epg(epg)
     doc["exported"] = _iso(time.time())
     return doc
 
@@ -145,11 +159,12 @@ class Picks:
             "setup": {"repo": self.github.repo, "path": self.github.path, "label": self.github.label},
             "file": {"sha": self.sha, "at": _iso(self.at)} if self.document is not None else None,
             "checked": _iso(self.at),
+            "guide_files": [{"code": code, "name": name} for code, name in GUIDE_FILES],
             "picks": public,
             "lists": {s["id"]: lists.status(s["id"]) for s in public["sources"]} if public and lists else {},
         }
 
-    async def save(self, selections, group_order, sha) -> str:
+    async def save(self, selections, group_order, sha, epg=None) -> str:
         if self.document is None:
             raise GitHubError("nothing is loaded: Load from GitHub first")
         if sha != self.sha:
@@ -158,7 +173,7 @@ class Picks:
         if (got[0] if got else None) != self.sha:
             raise GitHubError("GitHub's file changed since this page loaded it (a TV saved): Load from GitHub, then "
                               "make the change again")
-        doc = merge_for_save(self.document, selections, group_order)
+        doc = merge_for_save(self.document, selections, group_order, epg)
         new_sha = await self.github.put(picks_text(doc), self.sha, SAVE_MESSAGE)
         self.document, self.sha, self.at = doc, new_sha, time.time()
         return new_sha
@@ -262,7 +277,8 @@ def _register_ws(hass: HomeAssistant) -> None:
         connection.send_result(msg["id"], {**got, "read": _iso(got["read"])})
 
     @websocket_api.websocket_command({vol.Required("type"): "nevermore_picks/save", vol.Required("selections"): dict,
-                                      vol.Required("group_order"): list, vol.Required("sha"): str})
+                                      vol.Required("group_order"): list, vol.Required("sha"): str,
+                                      vol.Optional("epg"): list})
     @websocket_api.require_admin
     @websocket_api.async_response
     async def ws_save(hass, connection, msg):
@@ -270,7 +286,7 @@ def _register_ws(hass: HomeAssistant) -> None:
         if picks is None:
             return
         try:
-            sha = await picks.save(msg["selections"], msg["group_order"], msg["sha"])
+            sha = await picks.save(msg["selections"], msg["group_order"], msg["sha"], msg.get("epg"))
         except GitHubError as err:
             connection.send_error(msg["id"], "github", str(err))
             return

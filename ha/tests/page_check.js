@@ -19,7 +19,9 @@ const picks = {
     s2: { groups: {}, channels: { "uk/bbc-one": { on: true, name: "BBC 1" } }, group_order: [], channel_order: [], group_names: {} },
   },
   group_order: ["s1:5"],
+  epg: ["UK", "NO"],
 };
+const guideFiles = [{ code: "UK", name: "UK" }, { code: "NO", name: "Norway" }, { code: "SE", name: "Sweden" }, { code: "DK", name: "Denmark" }, { code: "FI", name: "Finland" }];
 const lists = {
   s1: { read: "2026-12-06T18:00:00Z", skipped: 0,
     groups: [{ id: "5", name: "Sport", order: 0 }, { id: "6", name: "News", order: 1 }],
@@ -44,7 +46,7 @@ const lists = {
     callWS: async (msg) => {
       sent.push(msg);
       if (msg.type === "nevermore_picks/get" || msg.type === "nevermore_picks/load") {
-        return { setup: { repo: "o/r", path: "nevermore-picks.json", label: "o/r/nevermore-picks.json" }, file: { sha: "s0", at: "2026-12-06T18:00:00Z" }, picks: JSON.parse(JSON.stringify(picks)), lists: {} };
+        return { setup: { repo: "o/r", path: "nevermore-picks.json", label: "o/r/nevermore-picks.json" }, file: { sha: "s0", at: "2026-12-06T18:00:00Z" }, guide_files: guideFiles, picks: JSON.parse(JSON.stringify(picks)), lists: {} };
       }
       if (msg.type === "nevermore_picks/list") return lists[msg.source];
       if (msg.type === "nevermore_picks/save") return { sha: "s1", at: "2026-12-06T18:05:00Z" };
@@ -65,8 +67,9 @@ const lists = {
   expect(text().includes("Sport") && text().includes("News") && text().includes("UK"), "the groups are not shown");
   expect(text().includes("2 groups, 3 channels"), "the provider's counts are not shown: " + text().slice(0, 300));
   expect(text().includes("1 group ticked, 1 channel showing"), "the provider's ticked counts are wrong: " + text().slice(0, 400));
-  // the guide order: Sport (ticked, with a channel showing) and UK (one channel on by itself) are categories
-  const cats = [...root.querySelectorAll("section")][0].textContent;
+  // the guide order (the second section; Guide files is the first): Sport (ticked, with a channel showing) and UK (one
+  // channel on by itself) are categories
+  const cats = [...root.querySelectorAll("section")][1].textContent;
   expect(cats.includes("Sport") && cats.includes("UK") && !cats.includes("News"), "the guide order rows are wrong: " + cats.replace(/\s+/g, " "));
   expect(root.querySelector('button[data-a="save"]').disabled, "Save is not disabled before an edit");
 
@@ -78,6 +81,15 @@ const lists = {
   await wait(20);
   expect(text().includes("2 groups ticked, 2 channels showing"), "ticking a group did not count: " + text().slice(0, 400));
   expect(!root.querySelector('button[data-a="save"]').disabled, "Save is still disabled after an edit");
+
+  // the guide files: UK and Norway ticked from the file; tick Finland
+  expect(text().includes("Guide files") && text().includes("Finland"), "the guide files are not shown");
+  const fi = root.querySelector('input[data-f="epg"][data-c="FI"]');
+  expect(fi && !fi.checked && root.querySelector('input[data-f="epg"][data-c="NO"]').checked, "the guide files' ticks are wrong");
+  fi.checked = true;
+  fi.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await wait(20);
+  expect(root.querySelector('input[data-f="epg"][data-c="FI"]').checked, "Finland did not stay ticked");
 
   // open Sport, set Golf back to "as the group", rename F1, move Golf up
   root.querySelector('button[data-a="open"][data-s="s1"][data-g="5"]').click();
@@ -101,10 +113,10 @@ const lists = {
   const groups = [...root.querySelectorAll('input[data-f="group"][data-s="s1"]')].map((i) => i.dataset.g);
   expect(groups.join(",") === "6,5", "News did not move up: " + groups.join(","));
   // the guide's rows follow the TV's rule: the placed category (Sport) first, then the rest in source order (News, UK)
-  const catNames = () => [...[...root.querySelectorAll("section")][0].querySelectorAll(".row")].map((r) => r.querySelector(".name").textContent);
+  const catNames = () => [...[...root.querySelectorAll("section")][1].querySelectorAll(".row")].map((r) => r.querySelector(".name").textContent);
   expect(catNames().join(",") === "Sport,News,UK", "the guide rows before the move are wrong: " + catNames().join(","));
   const moveUp = async (name) => {
-    const rows = [...[...root.querySelectorAll("section")][0].querySelectorAll(".row")];
+    const rows = [...[...root.querySelectorAll("section")][1].querySelectorAll(".row")];
     rows.find((r) => r.querySelector(".name").textContent === name).querySelector('button[data-a="catup"]').click();
     await wait(20);
   };
@@ -133,6 +145,7 @@ const lists = {
     expect(JSON.stringify(s1.channel_order) === JSON.stringify(["102", "101"]), "the channel order saved is wrong: " + JSON.stringify(s1.channel_order));
     expect(JSON.stringify(s1.group_order) === JSON.stringify(["6", "5"]), "the group order saved is wrong: " + JSON.stringify(s1.group_order));
     expect(JSON.stringify(save.group_order) === JSON.stringify(["s2:UK", "s1:5", "s1:6"]), "the guide order saved is wrong: " + JSON.stringify(save.group_order));
+    expect(JSON.stringify(save.epg) === JSON.stringify(["UK", "NO", "FI"]), "the guide files saved are wrong: " + JSON.stringify(save.epg));
     expect(JSON.stringify(save.selections.s2.channels) === JSON.stringify({ "uk/bbc-one": { on: true, name: "BBC 1" } }), "the playlist's picks changed: " + JSON.stringify(save.selections.s2));
   }
   expect(text().includes("Saved to GitHub"), "the save was not announced: " + text().slice(0, 200));

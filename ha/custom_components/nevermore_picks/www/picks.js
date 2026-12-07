@@ -102,6 +102,8 @@
   .row .where { font-size: 12px; color: #99d9d9; white-space: nowrap; }
   .row .count { font-size: 12px; color: #a8c6d2; white-space: nowrap; min-width: 70px; text-align: right; }
   .row.open { background: #123a5c; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 4px 8px; }
+  .chips label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
   .channels { margin: 4px 0 10px 28px; border-left: 2px solid #355464; padding-left: 8px; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: #e9072b; flex: none; }
   input.rename { width: 160px; background: #001628; color: #fff; border: 1px solid #355464; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; }
@@ -117,7 +119,7 @@
     constructor() {
       super();
       this.attachShadow({ mode: "open" });
-      this.state = { loaded: false, setup: null, file: null, sources: [], selections: {}, groupOrder: [], lists: {}, open: {}, query: {}, status: "", error: "", dirty: false, busy: false };
+      this.state = { loaded: false, setup: null, file: null, sources: [], selections: {}, groupOrder: [], epg: [], guideFiles: [], lists: {}, open: {}, query: {}, status: "", error: "", dirty: false, busy: false };
       this.shadowRoot.addEventListener("click", (e) => this.onClick(e));
       this.shadowRoot.addEventListener("change", (e) => this.onChange(e));
       this.shadowRoot.addEventListener("keydown", (e) => {
@@ -169,6 +171,8 @@
       s.selections = {};
       for (const src of s.sources) s.selections[src.id] = normalSelection((picks.selections || {})[src.id]);
       s.groupOrder = picks ? (picks.group_order || []).map(String) : [];
+      s.epg = picks ? (picks.epg || []).map(String) : [];
+      s.guideFiles = r.guide_files || [];
       for (const src of s.sources) if (!s.lists[src.id]) s.lists[src.id] = { state: "none" };
     }
 
@@ -196,7 +200,7 @@
       s.busy = true; s.error = ""; s.status = "Saving to GitHub...";
       this.render();
       try {
-        const r = await this.ws({ type: "nevermore_picks/save", selections: s.selections, group_order: s.groupOrder, sha: s.file.sha });
+        const r = await this.ws({ type: "nevermore_picks/save", selections: s.selections, group_order: s.groupOrder, epg: s.epg, sha: s.file.sha });
         s.file = { sha: r.sha, at: r.at };
         s.dirty = false;
         s.status = `Saved to GitHub ${clock(r.at)}: a TV with unchanged picks takes it at its next start, else Load from GitHub there`;
@@ -249,6 +253,14 @@
       const d = e.target.dataset || {};
       const s = this.state;
       if (!d.f || d.f === "query") return;
+      if (d.f === "epg") {  // a guide file ticked or unticked: the codes kept in the catalogue's order
+        const on = new Set(s.epg);
+        if (e.target.checked) on.add(d.c); else on.delete(d.c);
+        s.epg = s.guideFiles.map((g) => g.code).filter((c) => on.has(c));
+        this.dirty();
+        this.render();
+        return;
+      }
       const sel = s.selections[d.s];
       if (!sel) return;
       if (d.f === "group") setGroup(sel, d.g, e.target.checked);
@@ -317,8 +329,18 @@
       let body = "";
       if (!s.loaded) body = `<p class="note">${esc(s.error || s.status || "")}</p>`;
       else if (!s.file) body = `<section><h2>No picks file yet</h2><p class="note">Save from a TV first: Settings &gt; GitHub &gt; Save to GitHub puts that TV's sources and picks in the repository; this page then shows them.</p></section>`;
-      else body = this.renderCategories() + s.sources.map((src) => this.renderSource(src)).join("");
+      else body = this.renderGuideFiles() + this.renderCategories() + s.sources.map((src) => this.renderSource(src)).join("");
       this.shadowRoot.innerHTML = `<style>${CSS}</style>${top}<main>${body}</main>`;
+    }
+
+    renderGuideFiles() {
+      const s = this.state;
+      if (!s.guideFiles.length) return "";
+      return `<section>
+        <h2>Guide files</h2>
+        <p class="note">The free epgshare01 country files every TV reads for the guide, beside each login's own guide. A TV takes a change at its next start.</p>
+        <div class="chips">${s.guideFiles.map((g) => `<label><input type="checkbox" data-f="epg" data-c="${esc(g.code)}" ${s.epg.includes(g.code) ? "checked" : ""}> ${esc(g.name)}</label>`).join("")}</div>
+      </section>`;
     }
 
     renderCategories() {

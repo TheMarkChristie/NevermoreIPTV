@@ -129,6 +129,7 @@ class TestShape(unittest.TestCase):
         self.assertEqual(p["selections"]["s1"]["group_names"], {"5": "Sport"})
         self.assertEqual(p["selections"]["s2"], S.clean_selection(None))
         self.assertEqual(p["group_order"], ["s1:5"])
+        self.assertEqual(p["epg"], ["UK"])
 
     def test_merge_keeps_everything_else(self):
         new = {"s1": {"groups": {"7": True}, "channels": {"101": {"on": False}}, "group_order": [], "channel_order": ["101"], "group_names": {}},
@@ -141,8 +142,12 @@ class TestShape(unittest.TestCase):
         self.assertEqual(doc["group_order"], ["s1:7", "5"])
         self.assertEqual(doc["sources"], DOC["sources"])  # the logins as they were
         self.assertEqual(doc["github"], DOC["github"])
-        self.assertEqual(doc["epg"], ["UK"])
+        self.assertEqual(doc["epg"], ["UK"])  # no guide files given: as they were
         self.assertNotEqual(doc["exported"], DOC["exported"])
+        with_epg = S.merge_for_save(DOC, new, [], ["FI", "bogus", "NO", "NO"])
+        self.assertEqual(with_epg["epg"], ["NO", "FI"])  # known codes only, in the catalogue's order
+        self.assertEqual(S.merge_for_save(DOC, new, [], [])["epg"], [])
+        self.assertEqual([c for c, _ in S.GUIDE_FILES], ["UK", "NO", "SE", "DK", "FI", "IE", "US", "US_SPORTS", "CA"])
         self.assertEqual(DOC["selections"]["s1"]["groups"], {"5": True, "6": False})  # the held one untouched
         text = S.picks_text(doc)
         self.assertTrue(text.startswith('{\n "nevermore_picks": 1,\n'))
@@ -207,14 +212,16 @@ class TestPicks(unittest.TestCase):
         self.assertEqual(state["file"]["sha"], "s0")
         self.assertNotIn("p1", json.dumps(state))
         self.assertEqual(state["picks"]["sources"][0]["name"], "Provider")
+        self.assertEqual([g["code"] for g in state["guide_files"]][:5], ["UK", "NO", "SE", "DK", "FI"])
         with self.assertRaises(S.GitHubError):  # an older copy than the house holds
             run(picks.save({}, [], "other"))
-        new_sha = run(picks.save({"s1": {"groups": {"9": True}}}, ["s1:9"], "s0"))
+        new_sha = run(picks.save({"s1": {"groups": {"9": True}}}, ["s1:9"], "s0", ["SE", "UK"]))
         self.assertEqual(new_sha, "sha1")
         self.assertEqual(gh.puts[0][1], "s0")
         self.assertEqual(gh.puts[0][2], S.SAVE_MESSAGE)
         written = json.loads(gh.puts[0][0])
         self.assertEqual(written["selections"]["s1"]["groups"], {"9": True})
+        self.assertEqual(written["epg"], ["UK", "SE"])
         self.assertEqual(written["sources"][0]["password"], "p1")
         self.assertEqual(picks.sha, "sha1")
         # a TV saved in between: GitHub's sha moved on
