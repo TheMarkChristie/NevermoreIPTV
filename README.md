@@ -17,7 +17,7 @@ every install starts with, and whatever sources you add.
   single channels, rename and move channels and groups, and order the categories across sources.
 - **The guide:** each login's own XMLTV guide first, then any guide a playlist names and the free
   [epgshare01](https://epgshare01.online) files you tick (UK, Norway, Sweden, Denmark, Finland, Ireland, USA, US team channels,
-  Canada). Read as a stream, in the background, matched by guide id and then by name. OK on the video opens the guide over it, with the categories along the top; there is a search
+  Canada; the files the channels you show call for, by their countries, are ticked by themselves). Read as a stream, in the background, matched by guide id and then by name. OK on the video opens the guide over it, with the categories along the top; there is a search
   for shows.
 - **Watching:** Up / Down change channel, OK opens the guide, Back twice leaves. One stream at a time (a two-connection
   login is never filled by one TV), streams stop when the app leaves the screen, Xtream channels play as MPEG-TS
@@ -52,7 +52,7 @@ Settings > GitHub keeps the household's picks in a private GitHub repository: Sa
 
 ## The picks page on the house
 
-`ha\custom_components\nevermore_picks` is a Home Assistant integration (IPTV picks) that puts the same picks on a web page, behind an administrator's login on the house's Home Assistant, at `/iptv-picks` on its address. It reads the picks file from the GitHub repository (Load from GitHub), fetches each source's full channel list itself from the provider or the playlist, keyed as the TVs key them, and shows every group and channel: tick a group, set a channel on or off against its group, rename either, move groups, channels and the guide's categories up and down, find channels by name, and tick the epgshare01 country files every TV reads. Save to GitHub writes the file back (refusing when a TV saved since the page loaded), and every TV takes the change at its next start. The repository, token and file path are typed once into the integration's own set-up and kept in Home Assistant; the page never shows a provider's address or login. The first picks file comes from a TV's Save. `tools\deploy_ha.py --house <house>` puts the integration on a house (its tests: `ha\tests`, Python and jsdom).
+`ha\custom_components\nevermore_picks` is a Home Assistant integration (IPTV picks) that puts the same picks on a web page, behind an administrator's login on the house's Home Assistant, at `/iptv-picks` on its address. It reads the picks file from the GitHub repository (Load from GitHub), fetches each source's full channel list itself from the provider or the playlist, keyed as the TVs key them, and shows every group and channel: tick a group, set a channel on or off against its group, rename either, move groups, channels and the guide's categories up and down, find channels by name, and tick the epgshare01 country files every TV reads (a save also ticks the files the channels showing call for). Save to GitHub writes the file back (refusing when a TV saved since the page loaded), and every TV takes the change at its next start. The repository, token and file path are typed once into the integration's own set-up and kept in Home Assistant; the page never shows a provider's address or login. The first picks file comes from a TV's Save. `tools\deploy_ha.py --house <house>` puts the integration on a house (its tests: `ha\tests`, Python and jsdom).
 
 ## Install
 

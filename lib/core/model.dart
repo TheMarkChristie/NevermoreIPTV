@@ -165,6 +165,7 @@ Catalog catalogFromXtream(List<Map<String, dynamic>> categories, List<Map<String
       ),
   ];
   final known = {for (final g in groups) g.id};
+  final names = {for (final g in groups) g.id: g.name};
   final channels = <Channel>[];
   for (var i = 0; i < streams.length; i++) {
     final s = streams[i];
@@ -186,7 +187,7 @@ Catalog catalogFromXtream(List<Map<String, dynamic>> categories, List<Map<String
         number: _int(s['num']),
         streamId: sid,
         radio: type == 'radio_streams',
-        country: countryHint(name: name),
+        country: countryHint(name: name, group: names[gid]),
       ),
     );
   }
@@ -562,6 +563,7 @@ const _countryNames = {
   'northern ireland': 'GB',
   'ireland': 'IE',
   'ie': 'IE',
+  'irl': 'IE',
   'norway': 'NO',
   'no': 'NO',
   'sweden': 'SE',
@@ -604,13 +606,16 @@ const _countryNames = {
 };
 
 /// The country a channel belongs to, as an ISO code: the playlist's tvg-country, a prefix on the name ("DK: TV3",
-/// "US-S: NHL NETWORK", "CA | NBA TV"), else its group when that names a country ("Denmark"). Null when nothing says.
-/// A name alone is not enough: TV3 is a different channel in Norway, Sweden and Denmark (review, 24 Oct 2026).
+/// "US-S: NHL NETWORK", "CA | NBA TV"), a prefix on its group ("NO| NORWAY", "IE| IRELAND HD/4K"), else its group when
+/// that names a country ("Denmark"). Null when nothing says. A name alone is not enough: TV3 is a different channel in
+/// Norway, Sweden and Denmark (review, 24 Oct 2026). The picks page's port (ha/.../catalog.py country_hint) must match;
+/// build/probe/keyvectors.dart writes the vectors its test checks.
 String? countryHint({required String name, String? tvgCountry, String? group}) {
   final given = (tvgCountry ?? '').trim().toLowerCase();
   if (given.isNotEmpty) return _countryNames[given] ?? (given.length == 2 ? given.toUpperCase() : null);
-  final m = _prefix.firstMatch(withoutMarks(name));
-  if (m != null) {
+  for (final text in [name, group ?? '']) {
+    final m = _prefix.firstMatch(withoutMarks(text));
+    if (m == null) continue;
     final tag = m.group(0)!.replaceAll(RegExp(r'[:|\s+]'), '').split(RegExp(r'[-/]')).first.toLowerCase();
     final code = _countryNames[tag];
     if (code != null) return code;

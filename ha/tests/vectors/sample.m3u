@@ -29,3 +29,7 @@ https://stream.example.com/no/kanal_o.m3u8
 https://stream.example.com/sport/ssme_1.m3u8
 #EXTINF:-1 group-title="Sport",  spaced   name
 https://stream.example.com/sport/spaced.m3u8
+#EXTINF:-1 tvg-country="SE" group-title="Sport",TV3 Sport
+https://stream.example.com/se/tv3sport.m3u8
+#EXTINF:-1 group-title="FI| MTV PPV",NEXT | VENEZIA - SASSUOLO | Mon 07 Dec 19:25 EET (FI) | FI: MTV PPV 1
+https://stream.example.com/fi/mtv_ppv1.m3u8

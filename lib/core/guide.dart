@@ -45,6 +45,13 @@ const defaultEpgCountries = {'UK', 'NO'};
 /// The file a code stands for ("US_SPORTS" -> "US_SPORTS1"); an unknown code keeps the old <code>1 form.
 String epgFileFor(String code) => epgFiles[code]?.$1 ?? '${code}1';
 
+/// The file a channel's country calls for ("GB" -> UK, "NO" -> NO); null for a country without a file here.
+String? epgCodeForCountry(String? country) {
+  if (country == null) return null;
+  final code = country == 'GB' ? 'UK' : country;
+  return epgFiles.containsKey(code) ? code : null;
+}
+
 String epgshareUrl(String code) => 'https://epgshare01.online/epgshare01/epg_ripper_${epgFileFor(code)}.xml.gz';
 
 /// "https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz" -> "epgshare01 UK1".

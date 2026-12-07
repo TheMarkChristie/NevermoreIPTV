@@ -25,6 +25,11 @@
     "id": "Other",
     "name": "Other",
     "order": 4
+   },
+   {
+    "id": "FI| MTV PPV",
+    "name": "FI| MTV PPV",
+    "order": 5
    }
   ],
   "channels": [
@@ -34,7 +39,8 @@
     "group": "UK",
     "order": 0,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": "GB"
    },
    {
     "key": "uk/bbc-two",
@@ -42,7 +48,8 @@
     "group": "UK",
     "order": 1,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": "GB"
    },
    {
     "key": "norge/tv-2-sport-1",
@@ -50,7 +57,8 @@
     "group": "Norge",
     "order": 2,
     "number": 7,
-    "radio": false
+    "radio": false,
+    "country": "NO"
    },
    {
     "key": "norge/nrk-super",
@@ -58,7 +66,8 @@
     "group": "Norge",
     "order": 3,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "sport/sky-sports-main-event~616c3368",
@@ -66,7 +75,8 @@
     "group": "Sport",
     "order": 4,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "sport/sky-sports-main-event~3792d113",
@@ -74,7 +84,8 @@
     "group": "Sport",
     "order": 5,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "sport/x~845906d1",
@@ -82,7 +93,8 @@
     "group": "Sport",
     "order": 6,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "danmark/dr-p1-radio",
@@ -90,7 +102,8 @@
     "group": "Danmark",
     "order": 9,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "norge/alesund-tv",
@@ -98,7 +111,8 @@
     "group": "Norge",
     "order": 10,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "other/kanal-o",
@@ -106,7 +120,8 @@
     "group": "Other",
     "order": 11,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "sport/sky-sports-main-event~616c3368~",
@@ -114,7 +129,8 @@
     "group": "Sport",
     "order": 12,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "sport/spaced-name",
@@ -122,7 +138,26 @@
     "group": "Sport",
     "order": 13,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
+   },
+   {
+    "key": "sport/tv3-sport",
+    "name": "TV3 Sport",
+    "group": "Sport",
+    "order": 14,
+    "number": null,
+    "radio": false,
+    "country": "SE"
+   },
+   {
+    "key": "fi-mtv-ppv/venezia-sassuolo-mon-07-dec-19-25-eet-fi-fi-mtv-ppv-1",
+    "name": "NEXT | VENEZIA - SASSUOLO | Mon 07 Dec 19:25 EET (FI) | FI: MTV PPV 1",
+    "group": "FI| MTV PPV",
+    "order": 15,
+    "number": null,
+    "radio": false,
+    "country": "FI"
    }
   ],
   "skipped": 2
@@ -145,9 +180,24 @@
     "order": 2
    },
    {
+    "id": "4",
+    "name": "NO| NORWAY ⱽᴵᴾ",
+    "order": 3
+   },
+   {
+    "id": "5",
+    "name": "IE| IRELAND HD/4K",
+    "order": 4
+   },
+   {
+    "id": "6",
+    "name": "UNITED KINGDOM",
+    "order": 5
+   },
+   {
     "id": "_other",
     "name": "Other",
-    "order": 3
+    "order": 6
    }
   ],
   "channels": [
@@ -157,7 +207,8 @@
     "group": "1",
     "order": 0,
     "number": 1,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "102",
@@ -165,7 +216,8 @@
     "group": "1",
     "order": 1,
     "number": 2,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "103",
@@ -173,7 +225,8 @@
     "group": "2",
     "order": 2,
     "number": 3,
-    "radio": true
+    "radio": true,
+    "country": null
    },
    {
     "key": "106",
@@ -181,7 +234,8 @@
     "group": "_other",
     "order": 5,
     "number": 6,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "107",
@@ -189,7 +243,8 @@
     "group": "_other",
     "order": 6,
     "number": 7,
-    "radio": false
+    "radio": false,
+    "country": null
    },
    {
     "key": "108",
@@ -197,7 +252,44 @@
     "group": "3",
     "order": 7,
     "number": null,
-    "radio": false
+    "radio": false,
+    "country": null
+   },
+   {
+    "key": "109",
+    "name": "NO V SPORT 1 ⱽᴵᴾ",
+    "group": "4",
+    "order": 8,
+    "number": 9,
+    "radio": false,
+    "country": "NO"
+   },
+   {
+    "key": "110",
+    "name": "IRL: RTE ONE 4K ◉",
+    "group": "5",
+    "order": 9,
+    "number": 10,
+    "radio": false,
+    "country": "IE"
+   },
+   {
+    "key": "111",
+    "name": "UK-S: SKY SPORTS ACTION HD",
+    "group": "6",
+    "order": 10,
+    "number": 11,
+    "radio": false,
+    "country": "GB"
+   },
+   {
+    "key": "112",
+    "name": "NHL: SEATTLE KRAKEN",
+    "group": "1",
+    "order": 11,
+    "number": 12,
+    "radio": false,
+    "country": null
    }
   ],
   "skipped": 0
@@ -226,5 +318,30 @@
   "ÉCOLE": "ecole",
   "日本 tv": " tv",
   "Ćevapi čaj": "cevapi caj"
+ },
+ "countries": {
+  "IRL: RTE ONE 4K ◉\t\tIE| IRELAND HD/4K": "IE",
+  "NO V SPORT 1 ⱽᴵᴾ\t\tNO| NORWAY ⱽᴵᴾ": "NO",
+  "NHL: SEATTLE KRAKEN\t\tNHL": null,
+  "TV3\tse\t": "SE",
+  "TV3\t\tDenmark": "DK",
+  "UK-S: SKY SPORTS ACTION HD\t\tUK-SPORTS": "GB",
+  "PPV 1\t\tUK-SPORTS": null,
+  "- NO EVENT STREAMING - | 8K EXCLUSIVE | SE: TV4 PLAY PPV 1\t\tSE| TV4 PLAY PPV": "SE",
+  "CA | NBA TV\t\t": "CA",
+  "BBC One Ⓖ\tgb\tUK": "GB",
+  "Radio X\txyz\t": null
+ },
+ "epg_codes": {
+  "GB": "UK",
+  "NO": "NO",
+  "SE": "SE",
+  "DK": "DK",
+  "FI": "FI",
+  "IE": "IE",
+  "US": "US",
+  "CA": "CA",
+  "IS": null,
+  "DE": null
  }
 }

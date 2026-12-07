@@ -845,6 +845,8 @@ class Library extends ChangeNotifier {
     guideBusy = true;
     notifyListeners();
     try {
+      // a file the channels showing call for is ticked here, and fetched now when this was only a rebuild
+      if (await _followPicks() && download == false) download = null;
       guideFiles = await _currentGuideFiles();
       // the counts from the last read until the files are read again (a cold start showed "0 channels" in Settings)
       for (final f in guideFiles) {
@@ -997,6 +999,36 @@ class Library extends ChangeNotifier {
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;
     }
+    return true;
+  }
+
+  /// The epgshare01 files the channels showing call for: one per country the channels say they belong to (the picks
+  /// page's rule too, server.py needed_epg).
+  Set<String> neededEpg() {
+    final out = <String>{};
+    for (final s in sources) {
+      final cat = catalogs[s.id];
+      if (cat == null) continue;
+      final sel = selectionOf(s.id);
+      for (final c in cat.channels) {
+        final code = epgCodeForCountry(c.country);
+        if (code != null && !out.contains(code) && isShown(c, sel)) out.add(code);
+      }
+    }
+    return out;
+  }
+
+  /// The files the picks call for, ticked (Mark, 7 Dec 2026: "if the channels are selected that it auto gets the EPG
+  /// for it"); a file ticked by hand stays. True when one was added. A file added this way is not an own change for
+  /// the GitHub check: the file's picks call for it, so a TV in step with the file stays in step.
+  Future<bool> _followPicks() async {
+    final needed = neededEpg().difference(epg);
+    if (needed.isEmpty) return false;
+    final inStep = githubHash != null && githubHash == picksHash();
+    epg.addAll(needed);
+    if (inStep) githubHash = picksHash();
+    await _saveSettings();
+    notifyListeners();
     return true;
   }
 

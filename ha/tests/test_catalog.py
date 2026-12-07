@@ -29,7 +29,7 @@ def trimmed(cat):
     return {
         "groups": cat["groups"],
         "channels": [{"key": c["key"], "name": c["name"], "group": c["group"], "order": c["order"],
-                      "number": c.get("number"), "radio": c.get("radio", False)} for c in cat["channels"]],
+                      "number": c.get("number"), "radio": c.get("radio", False), "country": c.get("country")} for c in cat["channels"]],
         "skipped": cat["skipped"],
     }
 
@@ -52,6 +52,14 @@ class TestAgainstDart(unittest.TestCase):
         data = json.loads((VECTORS / "sample_xtream.json").read_text(encoding="utf-8"))
         got = trimmed(C.catalog_from_xtream(data["categories"], data["streams"]))
         self.assertEqual(got, self.expected["xtream"])
+
+    def test_countries_are_the_tvs(self):
+        for key, want in self.expected["countries"].items():
+            name, tvg, group = key.split("\t")
+            self.assertEqual(C.country_hint(name, tvg or None, group or None), want, key)
+        for country, want in self.expected["epg_codes"].items():
+            self.assertEqual(C.epg_code_for(country), want, country)
+        self.assertIsNone(C.epg_code_for(None))
 
     def test_hash_tidy_fold(self):
         for text, want in self.expected["hashes"].items():

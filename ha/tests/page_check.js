@@ -49,7 +49,7 @@ const lists = {
         return { setup: { repo: "o/r", path: "nevermore-picks.json", label: "o/r/nevermore-picks.json" }, file: { sha: "s0", at: "2026-12-06T18:00:00Z" }, guide_files: guideFiles, picks: JSON.parse(JSON.stringify(picks)), lists: {} };
       }
       if (msg.type === "nevermore_picks/list") return lists[msg.source];
-      if (msg.type === "nevermore_picks/save") return { sha: "s1", at: "2026-12-06T18:05:00Z" };
+      if (msg.type === "nevermore_picks/save") return { sha: "s1", at: "2026-12-06T18:05:00Z", epg: ["UK", "NO", "SE", "FI"] };
       throw new Error("unexpected " + msg.type);
     },
   };
@@ -149,6 +149,9 @@ const lists = {
     expect(JSON.stringify(save.selections.s2.channels) === JSON.stringify({ "uk/bbc-one": { on: true, name: "BBC 1" } }), "the playlist's picks changed: " + JSON.stringify(save.selections.s2));
   }
   expect(text().includes("Saved to GitHub"), "the save was not announced: " + text().slice(0, 200));
+  // the house added Sweden for the channels showing: the page says so and ticks it
+  expect(text().includes("Guide files added for the channels showing: Sweden"), "the added guide file was not announced: " + text().slice(0, 400));
+  expect(root.querySelector('input[data-f="epg"][data-c="SE"]').checked, "Sweden is not ticked after the save");
   expect(root.querySelector('button[data-a="save"]').disabled, "Save is not disabled after saving");
 
   // Load throws the edits away: the page asks again

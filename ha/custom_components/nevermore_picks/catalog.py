@@ -187,6 +187,9 @@ def catalog_from_m3u(entries: list[dict]) -> dict:
             key += "~"
         used.add(key)
         channel = {"key": key, "name": e["name"], "group": gname, "order": i}
+        country = country_hint(e["name"], e["country"], gname)
+        if country:
+            channel["country"] = country
         if e["logo"]:
             channel["logo"] = e["logo"]
         number = _int(e["chno"])
@@ -221,6 +224,7 @@ def catalog_from_xtream(categories: list, streams: list) -> dict:
         gid = _str(c.get("category_id"))
         groups.append({"id": gid, "name": _blank(c.get("category_name")) or gid, "order": i})
     known = {g["id"] for g in groups}
+    names = {g["id"]: g["name"] for g in groups}
     channels: list[dict] = []
     for i, s in enumerate(streams):
         if not isinstance(s, dict):
@@ -235,6 +239,9 @@ def catalog_from_xtream(categories: list, streams: list) -> dict:
         if gid not in known:
             gid = "_other"
         channel = {"key": sid, "name": _blank(s.get("name")) or sid, "group": gid, "order": i}
+        country = country_hint(channel["name"], None, names.get(gid))
+        if country:
+            channel["country"] = country
         logo = _blank(s.get("stream_icon"))
         if logo:
             channel["logo"] = logo
@@ -247,3 +254,53 @@ def catalog_from_xtream(categories: list, streams: list) -> dict:
     if any(c["group"] == "_other" for c in channels):
         groups.append({"id": "_other", "name": "Other", "order": len(groups)})
     return {"groups": groups, "channels": channels, "skipped": 0}
+
+
+# ---- countries and guide files (lib/core/model.dart countryHint, lib/core/guide.dart) --------------------------------
+
+_COUNTRY_NAMES = {
+    "uk": "GB", "gb": "GB", "united kingdom": "GB", "great britain": "GB", "england": "GB", "scotland": "GB", "wales": "GB",
+    "northern ireland": "GB",
+    "ireland": "IE", "ie": "IE", "irl": "IE",
+    "norway": "NO", "no": "NO", "sweden": "SE", "se": "SE", "denmark": "DK", "dk": "DK", "finland": "FI", "fi": "FI",
+    "iceland": "IS", "is": "IS",
+    "germany": "DE", "de": "DE", "austria": "AT", "at": "AT", "switzerland": "CH", "ch": "CH", "netherlands": "NL", "nl": "NL",
+    "belgium": "BE", "be": "BE", "france": "FR", "fr": "FR", "spain": "ES", "es": "ES", "italy": "IT", "it": "IT",
+    "portugal": "PT", "pt": "PT", "poland": "PL", "pl": "PL",
+    "usa": "US", "us": "US", "united states": "US", "canada": "CA", "ca": "CA",
+    "australia": "AU", "au": "AU", "new zealand": "NZ", "nz": "NZ",
+}
+_TAG_NOISE = re.compile(r"[:|\s+]")
+_TAG_SPLIT = re.compile(r"[-/]")
+
+
+def country_hint(name: str, tvg_country: str | None = None, group: str | None = None) -> str | None:
+    """The country a channel belongs to, as the TV reads it: the playlist's tvg-country, a prefix on the name ("DK: TV3",
+    "US-S: NHL NETWORK"), a prefix on its group ("NO| NORWAY"), else its group when that names a country ("Denmark")."""
+    given = (tvg_country or "").strip().lower()
+    if given:
+        return _COUNTRY_NAMES.get(given) or (given.upper() if len(given) == 2 else None)
+    for text in (name, group or ""):
+        m = _PREFIX.match(without_marks(text))
+        if not m:
+            continue
+        tag = _TAG_SPLIT.split(_TAG_NOISE.sub("", m.group(0)))[0].lower()
+        code = _COUNTRY_NAMES.get(tag)
+        if code:
+            return code
+    return _COUNTRY_NAMES.get((group or "").strip().lower())
+
+
+# epgshare01's free country files the TVs offer in Settings > Guide: the app's codes in the app's order (lib/core/guide.dart
+# epgFiles; change both together). The page ticks them; the file's "epg" list carries them to every TV.
+GUIDE_FILES = (("UK", "UK"), ("NO", "Norway"), ("SE", "Sweden"), ("DK", "Denmark"), ("FI", "Finland"), ("IE", "Ireland"),
+               ("US", "USA"), ("US_SPORTS", "US teams"), ("CA", "Canada"))
+GUIDE_CODES = tuple(code for code, _ in GUIDE_FILES)
+
+
+def epg_code_for(country: str | None) -> str | None:
+    """The file a channel's country calls for ("GB" -> UK, "NO" -> NO); None for a country without a file here."""
+    if not country:
+        return None
+    code = "UK" if country == "GB" else country
+    return code if code in GUIDE_CODES else None

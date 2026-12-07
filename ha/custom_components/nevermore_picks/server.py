@@ -5,7 +5,8 @@ call:
     nevermore_picks/get   {reload?}                      the setup, the file (sha, when), the picks without their
                                                          logins, and what is known of each source's list
     nevermore_picks/list  {source, refresh?}             a source's catalogue (groups and channels with their keys)
-    nevermore_picks/save  {selections, group_order, sha, epg?} the picks written to GitHub as a commit over [sha]
+    nevermore_picks/save  {selections, group_order, sha, epg?} the picks written to GitHub as a commit over [sha]; the
+                          guide files the channels showing call for are added; the answer carries the file's epg list
     nevermore_picks/load                                 the file read again (edits on the page thrown away)
 
 The page edits the selections and the guide's category order only; the sources with their logins, the GitHub setup
@@ -27,6 +28,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .catalog import GUIDE_CODES, GUIDE_FILES, country_hint, epg_code_for
 from .github import GitHubClient, GitHubError
 from .lists import ListError, Lists
 
@@ -37,17 +39,46 @@ HERE = Path(__file__).parent
 PANEL = "iptv-picks"
 SCRIPT_URL = "/nevermore-picks/picks.js"
 SAVE_MESSAGE = "Picks saved from the picks page"
-# epgshare01's free country files the TVs offer in Settings > Guide, as the app's catalogue has them (lib/core/guide.dart:
-# the same codes in the same order). The page ticks them; the file's "epg" list carries them to every TV.
-GUIDE_FILES = (("UK", "UK"), ("NO", "Norway"), ("SE", "Sweden"), ("DK", "Denmark"), ("FI", "Finland"), ("IE", "Ireland"),
-               ("US", "USA"), ("US_SPORTS", "US teams"), ("CA", "Canada"))
-GUIDE_CODES = tuple(code for code, _ in GUIDE_FILES)
 
 
 def clean_epg(value) -> list:
-    """The guide files a list names: known codes only, in the catalogue's order."""
+    """The guide files a list names: known codes only (catalog.py GUIDE_FILES), in the catalogue's order."""
     given = {str(x) for x in value} if isinstance(value, list) else set()
     return [code for code in GUIDE_CODES if code in given]
+
+
+def is_shown(channel: dict, sel: dict) -> bool:
+    """The TV's rule (lib/core/model.dart isShown): the channel's own on or off when set, else its group's tick."""
+    own = (sel.get("channels") or {}).get(channel.get("key"))
+    if isinstance(own, dict) and "on" in own:
+        return own["on"] is True
+    return (sel.get("groups") or {}).get(channel.get("group")) is True
+
+
+def needed_epg(document: dict, selections, catalogs: dict) -> list:
+    """The guide files the channels showing call for: the epgshare01 file of each shown channel's country, over the
+    sources whose list is on hand (the TV applies the same rule, lib/core/library.dart neededEpg). Mark, 7 Dec 2026:
+    "if the channels are selected that it auto gets the EPG for it"."""
+    out: set[str] = set()
+    given = selections if isinstance(selections, dict) else {}
+    for s in document.get("sources", []):
+        if not isinstance(s, dict):
+            continue
+        sid = str(s.get("id", ""))
+        catalog = catalogs.get(sid)
+        if not catalog:
+            continue
+        sel = clean_selection(given.get(sid))
+        names = {g.get("id"): g.get("name") for g in catalog.get("groups", []) if isinstance(g, dict)}
+        for c in catalog.get("channels", []):
+            if not is_shown(c, sel):
+                continue
+            # a list read before the lists carried a country: the name and the group say what they can
+            country = c.get("country") or country_hint(str(c.get("name") or ""), None, names.get(c.get("group")))
+            code = epg_code_for(country)
+            if code:
+                out.add(code)
+    return [code for code in GUIDE_CODES if code in out]
 
 
 def _iso(epoch: float | None) -> str | None:
@@ -103,17 +134,19 @@ def public_picks(document: dict) -> dict:
     }
 
 
-def merge_for_save(document: dict, selections, group_order, epg=None) -> dict:
+def merge_for_save(document: dict, selections, group_order, epg=None, needed=()) -> dict:
     """The file to write: the held document with the page's selections (for the sources the file has), category order
-    and, when given, guide files; everything else as it was."""
+    and, when given, guide files, plus the files the channels showing call for ([needed], add-only); everything else
+    as it was."""
     doc = json.loads(json.dumps(document))  # a copy, deep
     ids = [str(s.get("id", "")) for s in doc.get("sources", []) if isinstance(s, dict)]
     given = selections if isinstance(selections, dict) else {}
     old = doc.get("selections") if isinstance(doc.get("selections"), dict) else {}
     doc["selections"] = {sid: clean_selection(given[sid] if sid in given else old.get(sid)) for sid in ids}
     doc["group_order"] = [str(x) for x in (group_order if isinstance(group_order, list) else [])]
-    if isinstance(epg, list):
-        doc["epg"] = clean_epg(epg)
+    if isinstance(epg, list) or needed:
+        base = epg if isinstance(epg, list) else doc.get("epg")
+        doc["epg"] = clean_epg(list(base if isinstance(base, list) else []) + list(needed))
     doc["exported"] = _iso(time.time())
     return doc
 
@@ -164,7 +197,7 @@ class Picks:
             "lists": {s["id"]: lists.status(s["id"]) for s in public["sources"]} if public and lists else {},
         }
 
-    async def save(self, selections, group_order, sha, epg=None) -> str:
+    async def save(self, selections, group_order, sha, epg=None, needed=()) -> str:
         if self.document is None:
             raise GitHubError("nothing is loaded: Load from GitHub first")
         if sha != self.sha:
@@ -173,7 +206,7 @@ class Picks:
         if (got[0] if got else None) != self.sha:
             raise GitHubError("GitHub's file changed since this page loaded it (a TV saved): Load from GitHub, then "
                               "make the change again")
-        doc = merge_for_save(self.document, selections, group_order, epg)
+        doc = merge_for_save(self.document, selections, group_order, epg, needed)
         new_sha = await self.github.put(picks_text(doc), self.sha, SAVE_MESSAGE)
         self.document, self.sha, self.at = doc, new_sha, time.time()
         return new_sha
@@ -285,12 +318,21 @@ def _register_ws(hass: HomeAssistant) -> None:
         picks = picks_of(connection, msg)
         if picks is None:
             return
+        # the guide files the channels showing call for, from the lists on hand (none fetched here)
+        lists: Lists = hass.data[DOMAIN]["lists"]
+        catalogs = {}
+        for s in (picks.document or {}).get("sources", []):
+            sid = str(s.get("id", "")) if isinstance(s, dict) else ""
+            catalog = await lists.catalog(sid) if sid else None
+            if catalog:
+                catalogs[sid] = catalog
+        needed = needed_epg(picks.document, msg["selections"], catalogs) if picks.document else []
         try:
-            sha = await picks.save(msg["selections"], msg["group_order"], msg["sha"], msg.get("epg"))
+            sha = await picks.save(msg["selections"], msg["group_order"], msg["sha"], msg.get("epg"), needed)
         except GitHubError as err:
             connection.send_error(msg["id"], "github", str(err))
             return
-        connection.send_result(msg["id"], {"sha": sha, "at": _iso(picks.at)})
+        connection.send_result(msg["id"], {"sha": sha, "at": _iso(picks.at), "epg": clean_epg((picks.document or {}).get("epg"))})
 
     for command in (ws_get, ws_load, ws_list, ws_save):
         websocket_api.async_register_command(hass, command)

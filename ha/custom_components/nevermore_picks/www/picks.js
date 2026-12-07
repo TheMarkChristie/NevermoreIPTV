@@ -201,9 +201,13 @@
       this.render();
       try {
         const r = await this.ws({ type: "nevermore_picks/save", selections: s.selections, group_order: s.groupOrder, epg: s.epg, sha: s.file.sha });
+        const added = (r.epg || []).map(String).filter((c) => !s.epg.includes(c));
+        if (r.epg) s.epg = r.epg.map(String);
         s.file = { sha: r.sha, at: r.at };
         s.dirty = false;
-        s.status = `Saved to GitHub ${clock(r.at)}: a TV with unchanged picks takes it at its next start, else Load from GitHub there`;
+        const names = new Map(s.guideFiles.map((g) => [g.code, g.name]));
+        s.status = `Saved to GitHub ${clock(r.at)}: a TV with unchanged picks takes it at its next start, else Load from GitHub there`
+          + (added.length ? `. Guide files added for the channels showing: ${added.map((c) => names.get(c) || c).join(", ")}` : "");
       } catch (err) {
         s.error = `Not saved: ${err.message || err.code || err}`;
         s.status = "Not saved yet";
@@ -338,7 +342,7 @@
       if (!s.guideFiles.length) return "";
       return `<section>
         <h2>Guide files</h2>
-        <p class="note">The free epgshare01 country files every TV reads for the guide, beside each login's own guide. A TV takes a change at its next start.</p>
+        <p class="note">The free epgshare01 country files every TV reads for the guide, beside each login's own guide. A save also ticks the files the channels showing call for, by their countries; a file ticked by hand stays. A TV takes a change at its next start.</p>
         <div class="chips">${s.guideFiles.map((g) => `<label><input type="checkbox" data-f="epg" data-c="${esc(g.code)}" ${s.epg.includes(g.code) ? "checked" : ""}> ${esc(g.name)}</label>`).join("")}</div>
       </section>`;
     }

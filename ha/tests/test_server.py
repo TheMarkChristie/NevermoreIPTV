@@ -148,6 +148,24 @@ class TestShape(unittest.TestCase):
         self.assertEqual(with_epg["epg"], ["NO", "FI"])  # known codes only, in the catalogue's order
         self.assertEqual(S.merge_for_save(DOC, new, [], [])["epg"], [])
         self.assertEqual([c for c, _ in S.GUIDE_FILES], ["UK", "NO", "SE", "DK", "FI", "IE", "US", "US_SPORTS", "CA"])
+
+    def test_needed_epg_follows_the_channels_showing(self):
+        catalogs = {"s1": {"channels": [{"key": "101", "group": "5", "country": "GB"}, {"key": "102", "group": "5", "country": "FI"},
+                                        {"key": "103", "group": "6", "country": "SE"}, {"key": "104", "group": "6", "country": "IS"},
+                                        {"key": "105", "group": "6"}, {"key": "106", "group": "7", "name": "DK: TV3"},
+                                        {"key": "107", "group": "8", "name": "NRK1"}],
+                           "groups": [{"id": "7", "name": "Nordic"}, {"id": "8", "name": "NO| NORWAY"}]}}
+        sel = {"s1": {"groups": {"5": True}, "channels": {"102": {"on": False}, "103": {"on": True}}}}
+        self.assertEqual(S.needed_epg(DOC, sel, catalogs), ["UK", "SE"])  # 102 is off by itself; Iceland has no file
+        # a list read before it carried countries: the name's prefix and the group's tag say what they can
+        self.assertEqual(S.needed_epg(DOC, {"s1": {"groups": {"7": True, "8": True}}}, catalogs), ["NO", "DK"])
+        self.assertEqual(S.needed_epg(DOC, sel, {}), [])  # no list on hand: nothing to say
+        self.assertEqual(S.needed_epg(DOC, {"s1": {"groups": {"6": True}}}, catalogs), ["SE"])
+        doc = S.merge_for_save(DOC, sel, [], None, ["SE", "UK"])
+        self.assertEqual(doc["epg"], ["UK", "SE"])  # added to the file's UK, in the catalogue's order
+        doc = S.merge_for_save(DOC, sel, [], ["NO"], ["SE"])
+        self.assertEqual(doc["epg"], ["NO", "SE"])  # the page's list plus the needed ones
+        self.assertEqual(S.merge_for_save(DOC, sel, [], None, [])["epg"], ["UK"])  # nothing given, nothing needed
         self.assertEqual(DOC["selections"]["s1"]["groups"], {"5": True, "6": False})  # the held one untouched
         text = S.picks_text(doc)
         self.assertTrue(text.startswith('{\n "nevermore_picks": 1,\n'))
@@ -215,13 +233,13 @@ class TestPicks(unittest.TestCase):
         self.assertEqual([g["code"] for g in state["guide_files"]][:5], ["UK", "NO", "SE", "DK", "FI"])
         with self.assertRaises(S.GitHubError):  # an older copy than the house holds
             run(picks.save({}, [], "other"))
-        new_sha = run(picks.save({"s1": {"groups": {"9": True}}}, ["s1:9"], "s0", ["SE", "UK"]))
+        new_sha = run(picks.save({"s1": {"groups": {"9": True}}}, ["s1:9"], "s0", ["SE", "UK"], ["FI"]))
         self.assertEqual(new_sha, "sha1")
         self.assertEqual(gh.puts[0][1], "s0")
         self.assertEqual(gh.puts[0][2], S.SAVE_MESSAGE)
         written = json.loads(gh.puts[0][0])
         self.assertEqual(written["selections"]["s1"]["groups"], {"9": True})
-        self.assertEqual(written["epg"], ["UK", "SE"])
+        self.assertEqual(written["epg"], ["UK", "SE", "FI"])  # the page's two and the one the channels call for
         self.assertEqual(written["sources"][0]["password"], "p1")
         self.assertEqual(picks.sha, "sha1")
         # a TV saved in between: GitHub's sha moved on

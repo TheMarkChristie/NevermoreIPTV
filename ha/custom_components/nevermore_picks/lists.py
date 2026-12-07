@@ -76,6 +76,15 @@ class Lists:
             return None
         return {"read": kept["read"], "groups": len(kept["catalog"]["groups"]), "channels": len(kept["catalog"]["channels"])}
 
+    async def catalog(self, source_id: str) -> dict | None:
+        """The catalogue on hand (memory, else disk), without a fetch; None when the list was never read."""
+        kept = self.held.get(source_id)
+        if kept is None:
+            kept = await self.run(self._load, source_id)
+            if kept:
+                self.held[source_id] = kept
+        return kept["catalog"] if kept else None
+
     async def get(self, source: dict, refresh: bool = False) -> dict:
         """The source's catalogue with the time it was read: {"read", "groups", "channels", "skipped"}."""
         sid = str(source.get("id", ""))

@@ -59,6 +59,15 @@ void main() {
       expect(countryHint(name: 'TV3', tvgCountry: 'SE'), 'SE');
       expect(countryHint(name: 'TV3', group: 'Denmark'), 'DK');
       expect(countryHint(name: 'PPV 1'), isNull);
+      // the Nordic provider's way: a country tag on the group, "IRL" for Ireland (7 Dec 2026)
+      expect(countryHint(name: 'IRL: RTE ONE 4K ◉'), 'IE');
+      expect(countryHint(name: 'NO V SPORT 1 ⱽᴵᴾ', group: 'NO| NORWAY ⱽᴵᴾ'), 'NO');
+      expect(countryHint(name: 'NHL: SEATTLE KRAKEN', group: 'NHL'), isNull);
+      expect(countryHint(name: '- NO EVENT STREAMING - | SE: TV4 PLAY PPV 1', group: 'SE| TV4 PLAY PPV'), 'SE');
+      expect(epgCodeForCountry('GB'), 'UK');
+      expect(epgCodeForCountry('FI'), 'FI');
+      expect(epgCodeForCountry('IS'), isNull);
+      expect(epgCodeForCountry(null), isNull);
       expect(guideCountry('epgshare01 UK1'), 'GB');
       expect(guideCountry('epgshare01 NO1'), 'NO');
       expect(guideCountry('epgshare01 US_SPORTS1'), 'US');
