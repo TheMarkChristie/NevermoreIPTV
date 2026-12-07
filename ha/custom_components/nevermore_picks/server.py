@@ -341,14 +341,15 @@ def _register_ws(hass: HomeAssistant) -> None:
 async def async_register(hass: HomeAssistant) -> None:
     """Everything put to work. Called at the start and again on a reload of the entry (__init__.py reads the code
     again first): the websocket commands replace the ones before; the script's route is registered once and reads
-    the disk on each call; the held lists are kept."""
+    the disk on each call; the lists are rebuilt from their disk cache."""
     data = hass.data.setdefault(DOMAIN, {})
     setup = data.get("setup") or {}
     session = async_get_clientsession(hass)
     data["picks"] = (Picks(GitHubClient(session, setup["repo"], setup["token"], setup.get("path") or "nevermore-picks.json"))
                      if setup.get("repo") and setup.get("token") else None)
-    if data.get("lists") is None:
-        data["lists"] = Lists(session, Path(hass.config.path("nevermore_picks", "lists")), hass.async_add_executor_job)
+    # a new Lists each time: after a reload the old object still runs the old class (7 Dec 2026: a save failed on a method
+    # the reloaded class had and the held object had not); the lists on disk are kept, memory refills from them
+    data["lists"] = Lists(session, Path(hass.config.path("nevermore_picks", "lists")), hass.async_add_executor_job)
     if not data.get("script_view"):
         hass.http.register_view(ScriptView(hass))
         hass.http.register_view(SinceView(hass))
